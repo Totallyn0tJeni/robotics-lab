@@ -1,0 +1,2 @@
+export const Heart = () => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ff7fae" strokeWidth="2" aria-hidden><path d="M12 20s-7.500-4.600-9.200-9A5 5 0 0 1 12 6.600 5 5 0 0 1 21.200 11C19.500 15.400 12 20 12 20z" /></svg>;
+export const Spark = () => <svg viewBox="0 0 24 24" width="13" height="13" fill="#ff7fae" aria-hidden><path d="M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z" /></svg>;
