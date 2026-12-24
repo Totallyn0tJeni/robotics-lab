@@ -2,9 +2,9 @@
 
 **Learn electronics in your browser, without buying a kit.** Explore 14 real boards in 3D, build them part by part, then wire working circuits and run real code on them.
 
-### [Open the live lab →](https://robotics-lab-totallyn0tjenis-projects.vercel.app)
+### [Open the live lab →](https://robotics-lab-six.vercel.app)
 
-[![A number display wired to an Arduino Uno, counting while its code runs](docs/wire.jpg)](https://robotics-lab-totallyn0tjenis-projects.vercel.app/lab?mode=wire&board=uno&project=count)
+[![A number display wired to an Arduino Uno, counting while its code runs](docs/wire.jpg)](https://robotics-lab-six.vercel.app/lab?mode=wire&board=uno&project=count)
 
 ## What you can do
 
