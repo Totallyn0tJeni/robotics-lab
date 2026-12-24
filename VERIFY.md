@@ -1,6 +1,6 @@
 # Things to double-check
 
-What was compared with a published source, and what still needs a look before you teach from it. Last updated 23 December 2026.
+What was compared with a published source, and what still needs a look before you teach from it. Last updated 23 December 2026. The Arduino header orders are also locked in by `npm test`.
 
 | Board | Compared with | Status |
 | --- | --- | --- |
@@ -11,8 +11,10 @@ What was compared with a published source, and what still needs a look before yo
 | STM32 Blue Pill | stm32-base.org | Pin order checked. Which end the USB port sits at was cross-checked with a second source. Clones vary |
 | Seeed XIAO RP2040 | Seeed wiki | Pin numbers, analog pins and size checked. Left-to-right order is from general knowledge |
 | BBC micro:bit V2 | tech.microbit.org | Pin functions checked. Order of the small pads is from general knowledge |
-| Arduino Uno R4 WiFi | docs.arduino.cc | Chip, speed, voltage and light grid checked. The 8 milliamp pin limit and pin order are from general knowledge |
-| Arduino Uno R3, Mega 2560, Nano | Arduino datasheets | Counts covered by tests. Order is from general knowledge |
+| Arduino Uno R3 | Arduino's pinout diagram and datasheet A000066 | All 32 header pins checked in order. Pin limit of 20 milliamps checked |
+| Arduino Mega 2560 | Arduino's pinout diagram and datasheet A000067 | Every header checked in order, including the double one: even numbers on the left, odd on the right. Pin limit of 20 milliamps checked |
+| Arduino Nano | Arduino's pinout diagram and manual 2.3 | All 30 pins checked in order. Pin limit of 20 milliamps checked. The table in datasheet A000005 leaves out some pins, so the diagram was used |
+| Arduino Uno R4 WiFi | Arduino's pinout diagram and datasheet ABX00087 | All 32 header pins checked in order. Pin limit of 8 milliamps, chip, speed, voltage and light grid checked. The small three-pin power header and the wireless header are not modelled |
 
 | Part | Status |
 | --- | --- |

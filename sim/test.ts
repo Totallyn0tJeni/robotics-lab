@@ -64,6 +64,21 @@ const alone = (id: string, type: any, hole: string, wires: [string, string][], s
 assert.match(inspect(alone("uno", "rgb", "c5", [["pin:D9", "a5"], ["a6", "pin:GND1"]]))[0].text, /burn out your colour light/); assert.match(inspect(alone("pico", "joystick", "c3", [["pin:GND1", "a3"], ["pin:VBUS", "a4"], ["pin:GP26", "a5"]]))[0].text, /could get 5\.0 volts/); assert.match(inspect(alone("uno", "temp", "c3", [["pin:GND1", "a3"], ["pin:5V", "a5"]]))[0].text, /swapped/);
 const bad = (src: string, re: RegExp, id = "uno") => { const rt = new Runtime(() => ({ board: B(id), comps: [], wires: [] }), () => {}); rt.start(src); for (let i = 0; i < 5; i++) rt.tick(16); assert.match(rt.error?.message ?? "none", re); };
 bad("void setup() { pinMode(13, OUTPUT) }\nvoid loop() {}", /semicolon/); bad("void setup() { shiftOut(8); }\nvoid loop() {}", /not something this lab knows/); bad("void setup() { analogWrite(4, 10); }\nvoid loop() {}", /cannot fade/); bad("from machine import Pin\nled = Pin(99, Pin.OUT)", /no pin called/, "pico"); bad("while True:\nprint(1)", /spaces at the start/, "pico");
+// Header order, read from Arduino's own pinout diagrams with the USB port on the left. Digital edge first, then the power and analog edge.
+{ const row = (id: string, ids: string[]) => { const ps = ids.map((i) => { const p = B(id).pins.find((q) => q.id === i); assert.ok(p, id + " has no " + i); return p!; });
+    for (let i = 1; i < ps.length; i++) assert.ok(ps[i].y === ps[0].y && ps[i].x > ps[i - 1].x, `${id}: ${ps[i].id} should be right of ${ps[i - 1].id}`);
+    assert.equal(B(id).pins.filter((p) => p.y === ps[0].y && p.x <= ps[ps.length - 1].x).length, ps.length, id + " has extra pins in a row"); };
+  const run = (k: string, a: number, z: number) => Array.from({ length: Math.abs(z - a) + 1 }, (_, i) => k + (a + Math.sign(z - a) * i));
+  const top = ["SCL", "SDA", "AREF", "GND3", ...run("D", 13, 0)], power = ["NC", "IOREF", "RESET", "3V3", "5V", "GND1", "GND2", "VIN"];
+  for (const id of ["uno", "unor4"]) { row(id, top); row(id, [...power, ...run("A", 0, 5)]); assert.equal(B(id).pins.length, 32); }
+  row("mega", [...top, ...run("D", 14, 21)]); row("mega", [...power, ...run("A", 0, 15)]);
+  row("nano", [...run("D", 12, 2), "GND2", "RST2", "D0", "D1"]); row("nano", ["D13", "3V3", "REF", ...run("A", 0, 7), "5V", "RST1", "GND1", "VIN"]);
+  assert.ok(B("nano").pins.find((p) => p.id === "D12")!.y > B("nano").pins.find((p) => p.id === "D13")!.y);
+  // The Mega's double header: even numbers on the left, odd on the right, 5 volts at the top and ground at the bottom.
+  const m = B("mega").pins, at = (i: string) => m.find((p) => p.id === i)!;
+  for (let n = 22; n < 54; n += 2) { assert.ok(at("D" + n).x < at("D" + (n + 1)).x && at("D" + n).y === at("D" + (n + 1)).y); if (n > 22) assert.ok(at("D" + n).y < at("D" + (n - 2)).y); }
+  assert.ok(at("5V2").y > at("D22").y && at("GND4").y < at("D52").y);
+  for (const [id, a] of [["uno", 0.02], ["mega", 0.02], ["nano", 0.02], ["unor4", 0.008]] as const) assert.equal(B(id).maxPinCurrent, a); }
 // The voltage meter: 11.8 milliamps through a 25 ohm pin leaves 4.71 volts at the resistor, and 2.12 across the light.
 { const p = makeProject(B("uno"), "blink"), bench = benchFrom(p), rt = new Runtime(() => ({ board: B("uno"), ...bench }), () => {}); rt.start(p.code); for (let i = 0; i < 5; i++) rt.tick(20);
   assert.ok(Math.abs(rt.voltage("b8")! - 4.706) < 0.02 || Math.abs(rt.voltage("a8")! - 4.706) < 0.02, "meter " + rt.voltage("a8")); assert.ok(Math.abs(rt.voltage("e12")! - 2.118) < 0.02, "meter " + rt.voltage("e12")); assert.ok(Math.abs(rt.voltage("e13")!) < 0.01); assert.equal(rt.voltage("j25"), null); assert.ok(Math.abs(rt.voltage("pin:5V")! - 5) < 0.02); }

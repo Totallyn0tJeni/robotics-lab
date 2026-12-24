@@ -53,7 +53,7 @@ export type BoardDef = {
   pins: PinDef[];
   parts: PartDef[];
   silk?: [string, number, number, number, number?][]; // text, x, y, size, rotation
-  maxPinCurrent: number; // amps, absolute limit used for warnings
+  maxPinCurrent: number; // amps, the maker's limit for one pin, used for warnings
   adcMax: number; // largest number analog reading returns
   source: string;
   twoWire?: [string, string][]; // data and clock pin pairs of the main two-wire bus
