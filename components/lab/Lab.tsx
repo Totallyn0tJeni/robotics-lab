@@ -2,11 +2,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
-import { PerformanceMonitor } from "@react-three/drei";
+import { hasGraphics, NoGraphics } from "../NoGraphics";
 import * as THREE from "three";
 import { boardById, boards } from "@/data/boards";
 import { go, useLab, type Mode } from "@/lib/store";
-import { Effects, Lights, useLite } from "./World";
+import { Effects, Lights, useLite, Watch } from "./World";
 import Carousel from "./Carousel";
 import ExploreScene from "./ExploreScene";
 import BuildScene from "./BuildScene";
@@ -15,19 +15,19 @@ import { BuildPanel, ExplorePanel, Heart, PickPanel, RecordPanel, Spark, Tooltip
 
 const MODES: [Mode, string][] = [["explore", "Explore"], ["build", "Build"], ["wire", "Wire"]];
 export default function Lab() {
-  const mode = useLab((s) => s.mode), view = useLab((s) => s.view), b = boardById(useLab((s) => s.boardId)), ready = useLab((s) => s.ready), rec = useLab((s) => s.rec), [boot, setBoot] = useState(false), [lite, setLite] = useLite(), [w, setW] = useState({ w: 1280, h: 800 });
+  const mode = useLab((s) => s.mode), view = useLab((s) => s.view), b = boardById(useLab((s) => s.boardId)), ready = useLab((s) => s.ready), rec = useLab((s) => s.rec), [boot, setBoot] = useState(false), [lite, setLite] = useLite(), [low, setLow] = useState(false), [ok] = useState(hasGraphics), [w, setW] = useState({ w: 1280, h: 800 });
   useEffect(() => {
     const q = new URLSearchParams(location.search), m = q.get("mode") as Mode, id = q.get("board");
     Promise.resolve(useLab.persist.rehydrate()).then(() => { useLab.setState({ mode: MODES.some((x) => x[0] === m) ? m : "explore", view: id ? "work" : "pick", rec: false, clean: false, shot: null, ...(boards.some((x) => x.id === id) ? { boardId: id! } : {}) }); setBoot(true); });
     const f = () => setW({ w: innerWidth, h: innerHeight }); f(); addEventListener("resize", f); if (q.has("debug")) (window as any).lab = useLab; return () => removeEventListener("resize", f);
   }, []);
   useEffect(() => { if (!boot) return; const q = new URLSearchParams(location.search); q.set("mode", mode); if (view === "work") q.set("board", b.id); else q.delete("board"); history.replaceState(null, "", "?" + q); document.title = `${view === "work" ? b.name : "The lab"} · Robotics Lab`; }, [boot, mode, view, b]);
-  useEffect(() => { if (boot && view === "work") useLab.setState({ ready: true }); }, [boot, view]);
   // Space taken by panels, so the 3D subject sits in the middle of what is left.
   const wide = w.w >= 1024, mid = w.w >= 768, pad: [number, number, number, number] = view === "pick" ? [0, 0, 132, 200] : mode === "explore" ? [0, wide ? 270 : 0, 60, 96] : mode === "build" ? (mid ? [0, 290, 56, 10] : [0, 0, 100, w.h * 0.34]) : wide ? [300, 380, 56, 10] : [0, 0, 100, w.h * 0.43 + 50];
+  if (!ok) return <main className="lab-bg fixed inset-0 grid place-items-center p-6"><NoGraphics /></main>;
   return (<main className="lab-bg fixed inset-0 overflow-hidden">
-    {boot && <Canvas shadows={{ type: THREE.PCFSoftShadowMap }} dpr={lite ? [1, 1.25] : [1, 2]} gl={{ antialias: false, alpha: true, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }} camera={{ fov: 32, near: 0.3, far: 160, position: [0, 12, 24] }} aria-label={`3D view of the ${b.name}`} onPointerMissed={() => useLab.setState({ selected: null, pending: null })}>
-      <PerformanceMonitor bounds={() => [32, 60]} flipflops={2} onDecline={() => setLite(true)} />
+    {boot && <Canvas shadows={{ type: THREE.PCFSoftShadowMap }} dpr={low ? 1 : [1, 1.5]} gl={{ antialias: false, alpha: true, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }} camera={{ fov: 32, near: 0.3, far: 160, position: [0, 12, 24] }} aria-label={`3D view of the ${b.name}`} onPointerMissed={() => useLab.setState({ selected: null, pending: null })}>
+      <Watch onSlow={() => (lite ? setLow(true) : setLite(true))} />
       <Lights size={view === "pick" ? 13 : 9.5} />
       {view === "pick" ? <Carousel pad={pad} /> : mode === "explore" ? <ExploreScene key={b.id} b={b} pad={pad} /> : mode === "build" ? <BuildScene key={b.id} b={b} pad={pad} /> : <WireScene key={b.id} b={b} pad={pad} />}
       <Effects lite={lite} />

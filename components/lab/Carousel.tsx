@@ -19,7 +19,7 @@ export default function Carousel({ pad }: { pad: [number, number, number, number
   const ring = useRef<THREE.Group>(null), angle = useRef(-i * STEP), [n, setN] = useState(1);
   // Build boards one per frame, nearest first, so the page never freezes for long.
   const order = useMemo(() => boards.map((_, k) => k).sort((a, b) => { const d = (x: number) => Math.min((x - i + 8) % 8, (i - x + 8) % 8); return d(a) - d(b); }), []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { useLab.setState({ ready: true }); if (n < boards.length) { const t = setTimeout(() => setN(n + 1), 60); return () => clearTimeout(t); } }, [n]);
+  useEffect(() => { if (n < boards.length) { const t = setTimeout(() => setN(n + 1), 60); return () => clearTimeout(t); } }, [n]);
   useFrame((_, dt) => {
     if (shot) angle.current -= dt * STEP * 0.9;
     else { let d = -i * STEP - angle.current; d = Math.atan2(Math.sin(d), Math.cos(d)); angle.current += d * (1 - Math.exp(-Math.min(dt, 0.1) * 5)); }

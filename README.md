@@ -13,6 +13,8 @@ npm run dev
 ```
 Open http://localhost:3000
 
+The lab uses light visual effects so it stays smooth on laptops. Add `&full` to a lab address to try soft contact shadows.
+
 `npm test` checks the pin data, the circuit physics, and every guided project on every board.
 
 ## Put it online with Vercel

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { Bloom, DepthOfField, EffectComposer, N8AO, ToneMapping } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, FXAA, N8AO, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -24,12 +24,24 @@ export function Lights({ size = 12 }: { size?: number }) {
 export const standMat = new THREE.MeshPhysicalMaterial({ color: "#6d4a7e", roughness: 0.62, clearcoat: 0.15 });
 export function Pedestal({ r }: { r: number }) { const g = useMemo(() => pedestalGeo(r), [r]); return <mesh geometry={g} material={standMat} receiveShadow castShadow />; }
 
+/**
+ * light: glow and smooth edges only. full: adds soft contact shadows.
+ * Multisampled buffers are avoided on purpose. Combined with the depth passes they stalled some laptops at one frame a second.
+ */
 export function Effects({ lite }: { lite: boolean }) {
-  const close = useLab((s) => !!s.shot && s.shot !== "carousel"), target = useThree((s) => s.controls) as any;
-  if (lite) return <EffectComposer multisampling={0}><Bloom mipmapBlur luminanceThreshold={1.7} intensity={0.9} /><ToneMapping mode={ToneMappingMode.ACES_FILMIC} /></EffectComposer>;
-  return close
-    ? <EffectComposer multisampling={4}><N8AO halfRes aoRadius={0.9} intensity={2.2} distanceFalloff={0.6} /><DepthOfField target={target?.target} focalLength={0.03} bokehScale={3} /><Bloom mipmapBlur luminanceThreshold={1.7} intensity={0.9} /><ToneMapping mode={ToneMappingMode.ACES_FILMIC} /></EffectComposer>
-    : <EffectComposer multisampling={4}><N8AO halfRes aoRadius={0.9} intensity={2.2} distanceFalloff={0.6} /><Bloom mipmapBlur luminanceThreshold={1.7} intensity={0.9} /><ToneMapping mode={ToneMappingMode.ACES_FILMIC} /></EffectComposer>;
+  return lite
+    ? <EffectComposer multisampling={0}><Bloom mipmapBlur luminanceThreshold={1.7} intensity={0.9} /><ToneMapping mode={ToneMappingMode.ACES_FILMIC} /><FXAA /></EffectComposer>
+    : <EffectComposer multisampling={0}><N8AO halfRes aoRadius={0.9} intensity={2.2} distanceFalloff={0.6} quality="performance" /><Bloom mipmapBlur luminanceThreshold={1.7} intensity={0.9} /><ToneMapping mode={ToneMappingMode.ACES_FILMIC} /><FXAA /></EffectComposer>;
+}
+/** Marks the lab ready once something is on screen, and drops to light effects if frames are slow. */
+export function Watch({ onSlow }: { onSlow: () => void }) {
+  const n = useRef(0), t = useRef(0), told = useRef(false);
+  useFrame(() => {
+    n.current++; if (n.current === 3) useLab.setState({ ready: true });
+    if (n.current === 6) t.current = performance.now(); // ignore the first frames, which compile shaders
+    if (n.current > 6 && !told.current) { const ms = performance.now() - t.current, f = n.current - 6; if (ms > 1500) { if (ms / f > 34 && document.visibilityState === "visible") { told.current = true; onSlow(); } n.current = 5; } }
+  });
+  return null;
 }
 
 type Home = { pos: [number, number, number]; at: [number, number, number] };
@@ -63,7 +75,5 @@ export function ShotCam({ at, from, to }: { at: [number, number, number]; from: 
   useFrame((_, dt) => { t.current = Math.min(1, t.current + dt / 3.2); const e = t.current * t.current * (3 - 2 * t.current); camera.position.set(...(from.map((v, i) => at[i] + (v + (to[i] - v) * e) * wide) as [number, number, number])); controls?.target.set(...at); });
   return null;
 }
-/** Switches to lighter effects when the frame rate drops. */
-export function useLite() {
-  const [lite, set] = useState(() => typeof window !== "undefined" && (matchMedia("(pointer: coarse)").matches || location.search.includes("lite"))); return [lite, set] as const;
-}
+/** Light effects are the default. Add ?full to the address to try the heavier ones. */
+export function useLite() { return useState(() => typeof window === "undefined" || !location.search.includes("full")); }
