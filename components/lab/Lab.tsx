@@ -5,6 +5,7 @@ import { Canvas } from "@react-three/fiber";
 import { hasGraphics, NoGraphics } from "../NoGraphics";
 import * as THREE from "three";
 import { boardById, boards } from "@/data/boards";
+import { PROJECTS } from "@/data/projects";
 import { go, useLab, type Mode } from "@/lib/store";
 import { Effects, Lights, useLite, Watch } from "./World";
 import Carousel from "./Carousel";
@@ -17,11 +18,11 @@ const MODES: [Mode, string][] = [["explore", "Explore"], ["build", "Build"], ["w
 export default function Lab() {
   const mode = useLab((s) => s.mode), view = useLab((s) => s.view), b = boardById(useLab((s) => s.boardId)), ready = useLab((s) => s.ready), rec = useLab((s) => s.rec), [boot, setBoot] = useState(false), [lite, setLite] = useLite(), [low, setLow] = useState(false), [ok] = useState(hasGraphics), [w, setW] = useState({ w: 1280, h: 800 });
   useEffect(() => {
-    const q = new URLSearchParams(location.search), m = q.get("mode") as Mode, id = q.get("board");
-    Promise.resolve(useLab.persist.rehydrate()).then(() => { useLab.setState({ mode: MODES.some((x) => x[0] === m) ? m : "explore", view: id ? "work" : "pick", rec: false, clean: false, shot: null, ...(boards.some((x) => x.id === id) ? { boardId: id! } : {}) }); setBoot(true); });
+    const q = new URLSearchParams(location.search), m = q.get("mode") as Mode, id = q.get("board"), pr = q.get("project");
+    Promise.resolve(useLab.persist.rehydrate()).then(() => { useLab.setState({ mode: MODES.some((x) => x[0] === m) ? m : "explore", view: id ? "work" : "pick", rec: false, clean: false, shot: null, ...(boards.some((x) => x.id === id) ? { boardId: id! } : {}), ...(pr && PROJECTS.some((x) => x.id === pr) ? { projectId: pr } : {}) }); setBoot(true); });
     const f = () => setW({ w: innerWidth, h: innerHeight }); f(); addEventListener("resize", f); if (q.has("debug")) (window as any).lab = useLab; return () => removeEventListener("resize", f);
   }, []);
-  useEffect(() => { if (!boot) return; const q = new URLSearchParams(location.search); q.set("mode", mode); if (view === "work") q.set("board", b.id); else q.delete("board"); history.replaceState(null, "", "?" + q); document.title = `${view === "work" ? b.name : "The lab"} · Robotics Lab`; }, [boot, mode, view, b]);
+  useEffect(() => { if (!boot) return; const q = new URLSearchParams(location.search); q.set("mode", mode); q.delete("project"); if (view === "work") q.set("board", b.id); else q.delete("board"); history.replaceState(null, "", "?" + q); document.title = `${view === "work" ? b.name : "The lab"} · Robotics Lab`; }, [boot, mode, view, b]);
   // Space taken by panels, so the 3D subject sits in the middle of what is left.
   const wide = w.w >= 1024, mid = w.w >= 768, pad: [number, number, number, number] = view === "pick" ? [0, 0, 132, 200] : mode === "explore" ? [0, wide ? 270 : 0, 60, 96] : mode === "build" ? (mid ? [0, 290, 56, 10] : [0, 0, 100, w.h * 0.34]) : wide ? [300, 380, 56, 10] : [0, 0, 100, w.h * 0.43 + 50];
   if (!ok) return <main className="lab-bg fixed inset-0 grid place-items-center p-6"><NoGraphics /></main>;

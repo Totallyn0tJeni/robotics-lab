@@ -9,7 +9,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Robotics Lab", template: "%s · Robotics Lab" },
-  description: "Meet real circuit boards in 3D, build them, and wire your first circuit. No kit needed.",
+  description: "Meet 14 real circuit boards in 3D, build them, and wire your first circuit. No kit needed.",
 };
 export const viewport: Viewport = { themeColor: "#150d22" };
 

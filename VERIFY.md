@@ -1,15 +1,24 @@
 # Things to double-check
 
-Pin names, pin counts and voltages were written from the published pinouts below. Two were re-read online during the build; the rest are from general knowledge of the datasheets, so compare them with the linked maker's page before teaching from them.
+What was compared with a published source, and what still needs a look before you teach from it. Last updated 23 December 2026.
 
-| Board | Source to compare with | Status |
+| Board | Compared with | Status |
 | --- | --- | --- |
-| ESP32 DevKitC | Espressif user guide, headers J2 and J3 | Checked line by line on 23 December 2026 |
-| BBC micro:bit V2 | tech.microbit.org, edge connector page | Pin functions checked. Physical left-to-right order of the small pads not confirmed |
-| NodeMCU ESP8266 | NodeMCU DevKit 1.0 document | Pin list and chip numbers checked. Lookalike "V3" boards use the two reserved pins differently |
-| Raspberry Pi 4 | raspberrypi.com specifications | Speed checked: 1.8 gigahertz (early units shipped at 1.5). Header order not re-read online |
-| Arduino Uno R3, Mega 2560, Nano | Arduino datasheets | Counts covered by tests. Order not re-read online |
-| Raspberry Pi Pico | Pico datasheet | Counts covered by tests. Order not re-read online |
+| Raspberry Pi 4, 5 and Zero 2 W | pinout.xyz and raspberrypi.com | All 40 pins checked in order. Speeds checked. Part positions are approximate |
+| Raspberry Pi Pico and Pico 2 | Raspberry Pi documentation | Chip, speed, pin counts and pins 30, 33, 35, 36, 37, 39 and 40 checked. The rest of the order is from general knowledge |
+| ESP32 DevKitC | Espressif user guide | Both headers checked line by line |
+| NodeMCU ESP8266 | NodeMCU DevKit 1.0 document | Pin list and chip numbers checked. "V3" lookalikes use the two reserved pins differently |
+| STM32 Blue Pill | stm32-base.org | Pin order checked. Which end the USB port sits at was cross-checked with a second source. Clones vary |
+| Seeed XIAO RP2040 | Seeed wiki | Pin numbers, analog pins and size checked. Left-to-right order is from general knowledge |
+| BBC micro:bit V2 | tech.microbit.org | Pin functions checked. Order of the small pads is from general knowledge |
+| Arduino Uno R4 WiFi | docs.arduino.cc | Chip, speed, voltage and light grid checked. The 8 milliamp pin limit and pin order are from general knowledge |
+| Arduino Uno R3, Mega 2560, Nano | Arduino datasheets | Counts covered by tests. Order is from general knowledge |
+
+| Part | Status |
+| --- | --- |
+| Temperature sensor TMP36 | Leg order, supply range and voltage rule checked with Analog Devices |
+| Number display 5161AS | Leg order checked with two sources |
+| Motion sensor HC-SR501, joystick, mini screen, light strip | Leg order varies between makers. Always read the print on the real part |
 
 ## Looks approximate, on purpose
 - Small chips and sockets are placed close to their real spots, not measured from factory drawings.
@@ -20,4 +29,5 @@ Pin names, pin counts and voltages were written from the published pinouts below
 ## Simplified physics
 - Steady direct current only. No capacitors, no timing effects, no motor kick (the diode is taught, not simulated).
 - Lights use one fixed voltage per colour. The motor is a 30 ohm load. The transistor has a gain of 100.
-- Real parts vary. Always check the maker's sheet before powering real hardware.
+- A real motion sensor needs about a minute to warm up and stays on for a few seconds. This one reacts at once.
+- The screen's text is drawn with a similar font, not its exact dots.

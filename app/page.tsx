@@ -3,13 +3,13 @@ import HeroLoader from "@/components/HeroLoader";
 import { Heart } from "@/components/Icons";
 
 const MODES = [
-  { k: "explore", t: "Explore", d: "Spin eight real boards. Point at any pin and read what it does, in plain words.", go: "Meet the boards" },
+  { k: "explore", t: "Explore", d: "Spin fourteen real boards. Point at any pin and read what it does, in plain words.", go: "Meet the boards" },
   { k: "build", t: "Build", d: "Start with a bare board. Snap in every part, then solder the joints yourself.", go: "Pick up a part" },
-  { k: "wire", t: "Wire", d: "Plug lights, buttons and motors into a breadboard. Run real code and watch it move.", go: "Wire a light" },
+  { k: "wire", t: "Wire", d: "Plug in lights, sensors, a buzzer, even a tiny screen. Run real code and watch it react.", go: "Wire a light" },
 ];
 export default function Home() {
   return (<div className="lab-bg min-h-screen">
-    <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5"><span className="flex items-center gap-1.5 whitespace-nowrap font-heading text-[22px]">Robotics Lab <Heart /></span><nav className="flex items-center gap-3 whitespace-nowrap text-[14px] sm:gap-5"><Link href="/learn" className="text-mauve hover:text-paper">Learn</Link><Link href="/lab" className="pill">Open the lab</Link></nav></header>
+    <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5"><span className="flex items-center gap-1.5 whitespace-nowrap font-heading text-[22px]">Robotics Lab <Heart /></span><nav className="flex items-center gap-3 whitespace-nowrap text-[14px] sm:gap-5"><Link href="/parts" className="text-mauve hover:text-paper">Parts</Link><Link href="/learn" className="text-mauve hover:text-paper">Learn</Link><Link href="/lab" className="pill">Open the lab</Link></nav></header>
     <main className="mx-auto max-w-6xl px-5">
       <section className="grid items-center gap-4 pb-10 pt-4 md:grid-cols-[1fr_1.15fr] md:pt-8">
         <div><h1 className="text-[clamp(2.7rem,5.6vw,4.4rem)] leading-[1.02] tracking-[-0.01em]">A robotics lab in your <em className="text-rose">browser tab</em></h1>

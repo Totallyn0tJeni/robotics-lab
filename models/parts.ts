@@ -126,11 +126,20 @@ const builders: Record<string, (o: O) => THREE.Object3D> = {
     const m = new THREE.MeshPhysicalMaterial({ color: "#ffd9d4", emissive: "#ff3322", emissiveIntensity: 0, roughness: 0.3 });
     const im = instances(new THREE.BoxGeometry(1, 0.7, 1.9), m, pos); im.userData.glow = "power"; return group(im);
   },
+  grid12() {
+    const pos: [number, number, number][] = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 12; c++) pos.push([(c - 5.5) * 1.75, 0.3, (r - 3.5) * 1.75]);
+    // Lit in the shape of a heart.
+    const heart = [".##..##.", "########", "########", "########", ".######.", "..####..", "...##..."], on = (r: number, c: number) => heart[r]?.[c - 2] === "#";
+    const lit = new THREE.MeshPhysicalMaterial({ color: "#4a1a2c", emissive: "#ff2f74", emissiveIntensity: 0, roughness: 0.3 }), geo = new THREE.BoxGeometry(0.8, 0.5, 1.1);
+    const a = instances(geo, lit, pos.filter((_, i) => on(Math.floor(i / 12), i % 12))), b = instances(geo, mat("#3f6273", 0.4), pos.filter((_, i) => !on(Math.floor(i / 12), i % 12)));
+    a.userData.glow = "power"; return group(box(22.4, 0.08, 15, mat("#0a3f56", 0.5)), a, b);
+  },
   touch() { const s = new THREE.Shape(); s.absarc(-2.4, 0, 2.1, Math.PI / 2, Math.PI * 1.5); s.absarc(2.4, 0, 2.1, -Math.PI / 2, Math.PI / 2); const h = new THREE.Path(rrect(6.6, 2, 0.99).getPoints(10)); s.holes.push(h); const g = new THREE.ExtrudeGeometry(s, { depth: 0.15, bevelEnabled: false, curveSegments: 20 }); g.rotateX(-Math.PI / 2); return group(mesh(g, M.gold()), cyl(0.5, 0.15, M.gold(), -2, 0), cyl(0.5, 0.15, M.gold(), 2, 0)); },
 };
 
 export function buildPart(p: PartDef) {
   const g = group(builders[p.kind](p.o ?? {}));
+  if (p.o?.scale) g.scale.setScalar(p.o.scale);
   g.name = p.id;
   g.traverse((o) => (o.userData.part = p.id));
   return g;

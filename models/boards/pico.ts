@@ -23,7 +23,7 @@ export const pico: BoardDef = {
   digital: "26 general pins, all can fade", analog: "3 analog inputs", goodFor: "Learning Python on real hardware",
   blurb: "Tiny, cheap and speaks Python. Not a full computer like the Pi 4.",
   language: "micropython", w: 51, d: 21, corner: 0.6, holes: [[2, 4.8, 1.05], [2, 16.2, 1.05], [49, 4.8, 1.05], [49, 16.2, 1.05]],
-  mask: "#15803f", pinStyle: "down", pins: [...low, ...high], maxPinCurrent: 0.016, adcMax: 65535,
+  mask: "#15803f", pinStyle: "down", pins: [...low, ...high], maxPinCurrent: 0.016, adcMax: 65535, twoWire: [["GP4", "GP5"]],
   source: "Raspberry Pi Pico datasheet", silk: [["Raspberry Pi Pico", 38, 14.4, 1.3], ["BOOTSEL", 12.4, 15.4, 1]],
   parts: [
     { id: "mcu", name: "Main chip", kind: "chip", x: 24.5, y: 10.5, o: { w: 7, d: 7, h: 0.9, label: "RP2-B2" }, what: "The brain. Two small cores running side by side." },

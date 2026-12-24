@@ -25,7 +25,7 @@ export const nano: BoardDef = {
   digital: "14 digital pins, 6 can fade", analog: "8 analog inputs", goodFor: "Tiny projects on a breadboard",
   blurb: "An Uno that shrank in the wash. Fits right on a breadboard.",
   language: "arduino", w: 45, d: 17.78, corner: 0.5, holes: [[1.5, 1.5, 0.8], [1.5, 16.28, 0.8], [43.5, 1.5, 0.8], [43.5, 16.28, 0.8]],
-  mask: "#0c4f8a", pinStyle: "down", pins: [...low, ...high], maxPinCurrent: 0.04, adcMax: 1023,
+  mask: "#0c4f8a", pinStyle: "down", pins: [...low, ...high], maxPinCurrent: 0.04, adcMax: 1023, twoWire: [["A4", "A5"]], builtin: { pin: "D13" },
   source: "Arduino Nano datasheet A000005", silk: [["NANO", 13.6, 4.7, 1.4]],
   parts: [
     { id: "mcu", name: "Main chip", kind: "qfp", x: 23, y: 8.9, rot: 45, o: { s: 7, n: 8, label: "328P" }, what: "The brain. The same chip family as the Uno, in a smaller shell." },

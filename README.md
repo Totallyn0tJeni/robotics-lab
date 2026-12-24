@@ -1,6 +1,6 @@
 # Robotics Lab
 
-A free electronics lab that runs in a browser tab. Explore eight real boards in 3D, build them part by part, and wire working circuits.
+A free electronics lab that runs in a browser tab. Explore 14 real boards in 3D, build them part by part, and wire 19 kinds of parts into working circuits with 15 guided projects.
 
 **Every 3D model is generated in code.** No downloaded 3D files, photos or image textures. Each board has its own file in `models/boards`.
 
@@ -30,7 +30,7 @@ The lab uses light visual effects so it gets going faster on a first visit. Add 
 | `sim` | Circuit solver, code interpreter, tests |
 | `data` | Board list and guided projects |
 | `components/lab` | The 3D scenes and panels |
-| `app` | Pages: home, `/lab`, `/learn` |
+| `app` | Pages: home, `/lab`, `/parts`, `/learn` |
 
 ## Make it yours
 Colours and fonts are in `tailwind.config.ts`. The stand colour is `standMat` in `components/lab/World.tsx`. Read `VERIFY.md` for facts to double-check.

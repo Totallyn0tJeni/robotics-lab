@@ -56,4 +56,6 @@ export type BoardDef = {
   maxPinCurrent: number; // amps, absolute limit used for warnings
   adcMax: number; // largest number analog reading returns
   source: string;
+  twoWire?: [string, string][]; // data and clock pin pairs of the main two-wire bus
+  builtin?: { pin: string; low?: boolean }; // light the code can blink; low means it glows when the pin is off
 };

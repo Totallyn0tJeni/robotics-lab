@@ -19,7 +19,7 @@ export default function ExploreScene({ b, pad }: { b: BoardDef; pad: [number, nu
   const [hot, setHot] = useState<{ c: THREE.Vector3; s: THREE.Vector3 } | null>(null), pinGeo = useMemo(() => new THREE.BoxGeometry(2.1, 3.4, 2.1), []);
   const pos = useMemo(() => b.pins.map((p) => pinPos(b, p)), [b]), lift = boardLift(b) + THICK;
   useEffect(() => { m.setSilk(layers.silk); }, [m, layers.silk]);
-  useEffect(() => { m.glows.forEach((g) => (g.emissiveIntensity = 2.6)); }, [m]);
+  useEffect(() => { m.glows.forEach((g) => (g.emissiveIntensity = 1.8)); }, [m]);
   useEffect(() => {
     const h = hits.current!, c = beads.current!, t = new THREE.Matrix4(), col = new THREE.Color();
     b.pins.forEach((p, i) => { h.setMatrixAt(i, t.makeTranslation(...pos[i])); const l = ORDER.find((k) => p.layers.includes(k) && layers[k]); c.setColorAt(i, col.set(tour ? "#ff5fa2" : l ? LAYER_COLOR[l] : "#000")); });

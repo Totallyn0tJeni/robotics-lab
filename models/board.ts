@@ -32,7 +32,7 @@ export function jointsOf(b: BoardDef): { part: string; x: number; y: number }[] 
 const size = (p: PartDef, o: THREE.Object3D) => { const v = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); return [v.x, v.z] as const; };
 
 function drawPcb(b: BoardDef, bottom: boolean, sizes: Map<string, readonly [number, number]>, silk = true) {
-  const k = bottom ? Math.min(11, 1000 / b.w) : Math.min(22, 1900 / b.w), [c, x] = canvas(b.w * k, b.d * k), [c2, r] = canvas(b.w * k * 0.5, b.d * k * 0.5);
+  const k = bottom ? Math.min(11, 1000 / b.w) : Math.min(20, 1600 / b.w), [c, x] = canvas(b.w * k, b.d * k), [c2, r] = canvas(b.w * k * 0.5, b.d * k * 0.5);
   const base = new THREE.Color(b.mask), hsl = { h: 0, s: 0, l: 0 }; base.getHSL(hsl);
   const shade = (dl: number, ds = 0) => "#" + new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s + ds), Math.max(0, hsl.l + dl)).getHexString();
   const X = (v: number) => (bottom ? b.w - v : v) * k, Y = (v: number) => (b.d - v) * k;
@@ -70,7 +70,7 @@ function drawPcb(b: BoardDef, bottom: boolean, sizes: Map<string, readonly [numb
     for (const p of b.parts) { const s = sizes.get(p.id)!; if (p.kind === "touch") continue; x.strokeRect(X(p.x) - (s[0] / 2 + 0.4) * k, Y(p.y) - (s[1] / 2 + 0.4) * k, (s[0] + 0.8) * k, (s[1] + 0.8) * k); }
     for (const p of b.parts) if (!p.pins && !p.joints) { const s = sizes.get(p.id)!; x.fillStyle = "#cfd3da"; r.fillStyle = "rgb(0,80,255)"; for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { const pw = Math.min(1.1, s[0] / 6), ph = Math.min(1.1, s[1] / 7), px = X(p.x) + sx * (s[0] / 2 - pw / 2) * k - (pw / 2) * k, py = Y(p.y) + ((i - 1.5) * s[1] * 0.24 - ph / 2) * k; x.fillRect(px, py, pw * k, ph * k); r.fillRect(px, py, pw * k, ph * k); } x.fillStyle = "#f4f1ec"; }
     for (const [t, tx, ty, s, rot] of b.silk ?? []) text(t, tx, ty, s, rot);
-    if (b.pinStyle !== "edge") for (const p of b.pins) if (p.label && !(b.id === "mega" && p.x > 92) && b.id !== "pi4") { const up = p.y > b.d / 2, off = b.pinStyle === "down" ? 1.95 : 2.7; text(p.label, p.x, p.y + (up ? -off : off), b.pinStyle === "down" ? 0.92 : 1.15, b.pinStyle === "down" || p.label.length > 2 ? 90 : 0); }
+    if (b.pinStyle !== "edge") for (const p of b.pins) if (p.label && !(b.id === "mega" && p.x > 92) && b.language !== "gpiozero") { const up = p.y > b.d / 2, off = b.pinStyle === "down" ? 1.95 : 2.7; text(p.label, p.x, p.y + (up ? -off : off), b.pinStyle === "down" ? 0.92 : 1.15, b.pinStyle === "down" || p.label.length > 2 ? 90 : 0); }
     if (b.pinStyle === "edge") for (const p of b.pins) if (p.y > 3) text(p.label, p.x, 10.8, 2);
   }
   return [tex(c), tex(c2, false)] as const;
@@ -125,8 +125,8 @@ export function pinLabelPlane(b: BoardDef) {
   for (const p of b.pins) {
     if (!p.label) continue;
     const col = p.net === "GND" ? "#241a30" : p.layers.includes("power") ? "#ff4d5e" : p.layers.includes("analog") ? "#a45cf5" : p.layers.includes("gpio") ? "#e8447a" : "#6d6478";
-    const inner = (b.id === "pi4" && p.y < 52) || (b.id === "mega" && p.x > 93 && p.x < 95), right = b.id === "mega" && p.x > 92;
-    const up = p.y > b.d / 2, txt = p.net === "3V3" && b.id === "pi4" ? "3V3" : p.label.replace("~", "");
+    const inner = (b.language === "gpiozero" && p.y < b.d - 3.4) || (b.id === "mega" && p.x > 93 && p.x < 95), right = b.id === "mega" && p.x > 92;
+    const up = p.y > b.d / 2, txt = p.label.replace("~", "");
     const px = (p.x + pad) * k, py = (b.d - p.y + pad) * k, s = 1.5 * k;
     x.font = `600 ${s}px Poppins, Arial, sans-serif`; const tw = x.measureText(txt).width + s * 0.8;
     x.save(); x.translate(px, py);

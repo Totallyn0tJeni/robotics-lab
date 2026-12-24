@@ -27,7 +27,7 @@ export const esp32: BoardDef = {
   id: "esp32", name: "ESP32 DevKitC", short: "ESP32", type: "Microcontroller board", chip: "ESP32-WROOM-32", clock: "240 megahertz, 2 cores", volts: 3.3,
   digital: "General pins with fading on most", analog: "Analog input on many pins", goodFor: "Gadgets that go online",
   blurb: "Wireless and Bluetooth built in. For connected projects.",
-  language: "arduino", w: 54.4, d: 27.9, corner: 0.6, holes: [], mask: "#1b1b22", pinStyle: "down", pins: [...low, ...high], maxPinCurrent: 0.04, adcMax: 4095,
+  language: "arduino", w: 54.4, d: 27.9, corner: 0.6, holes: [], mask: "#1b1b22", pinStyle: "down", pins: [...low, ...high], maxPinCurrent: 0.04, adcMax: 4095, twoWire: [["GPIO21", "GPIO22"]],
   source: "Espressif ESP32-DevKitC V4 user guide, headers J2 and J3", silk: [["ESP32-DevKitC", 33.5, 5.2, 1.5], ["EN", 45, 3.6, 1.1], ["BOOT", 45, 24.4, 1.1]],
   parts: [
     { id: "mcu", name: "Wireless brain module", kind: "module", x: 12.6, y: 13.95, rot: 90, o: { w: 18, d: 25.5, label: "ESP32-WROOM-32" }, what: "The chip, its storage and an antenna, all in one metal can. The zigzag is the antenna." },

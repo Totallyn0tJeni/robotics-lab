@@ -25,7 +25,7 @@ export const nodemcu: BoardDef = {
   id: "nodemcu", name: "NodeMCU ESP8266", short: "NodeMCU", type: "Microcontroller board", chip: "ESP8266 (ESP-12E module)", clock: "80 megahertz", volts: 3.3,
   digital: "11 usable digital pins", analog: "1 analog input", goodFor: "Cheap wireless sensors", blurb: "A low-cost wireless board with one analog pin.",
   language: "arduino", w: 48.3, d: 25.6, corner: 1.4, holes: [[2.2, 2.2, 1.3], [2.2, 23.4, 1.3], [46.1, 2.2, 1.3], [46.1, 23.4, 1.3]],
-  mask: "#1c1f2b", pinStyle: "down", pins: [...low, ...high], maxPinCurrent: 0.012, adcMax: 1023,
+  mask: "#1c1f2b", pinStyle: "down", pins: [...low, ...high], maxPinCurrent: 0.012, adcMax: 1023, twoWire: [["D2", "D1"]], builtin: { pin: "D4", low: true },
   source: "NodeMCU DevKit 1.0 definition and the ESP8266EX datasheet", silk: [["NodeMCU", 33, 20.6, 1.6]],
   parts: [
     { id: "mcu", name: "Wireless brain module", kind: "module", x: 13, y: 12.8, rot: 90, o: { w: 16, d: 24, label: "ESP-12E" }, what: "The chip, its storage and an antenna in one metal can." },

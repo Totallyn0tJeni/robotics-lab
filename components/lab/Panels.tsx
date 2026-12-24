@@ -5,9 +5,10 @@ import { activeProject, makeProject, PROJECTS, whyNot } from "@/data/projects";
 import { solderJoints, solderSide } from "@/models/board";
 import { COMPS, LED_COLOR, type CompType } from "@/models/components";
 import { buildPart } from "@/models/parts";
+import { buildComp } from "@/models/components";
 import type { BoardDef } from "@/models/types";
 import { benchOf, clearBench, codeKey, doStep, go, openProject, patchComp, playShot, remove, stepDone, stopShot, useLab, type LayerKey, type Shot } from "@/lib/store";
-import { inspect } from "@/sim/circuit";
+import { degrees, inspect } from "@/sim/circuit";
 import { Heart, Spark } from "../Icons";
 import Thumb from "../Thumb";
 import { placePart, pointer } from "./BuildScene";
@@ -83,7 +84,8 @@ export function BuildPanel({ b }: { b: BoardDef }) {
   </>);
 }
 
-const PARTS = Object.keys(COMPS) as CompType[];
+const PARTS = Object.keys(COMPS) as CompType[], GROUPS = ["Lights and displays", "Controls", "Sensors", "Movement and sound", "Building blocks"] as const;
+const SLIDE: Partial<Record<CompType, string>> = { pot: "Turn the dial", photo: "Room light", sonar: "Distance to your hand", temp: "Room temperature", joystick: "Joystick, left to right" };
 export function WirePanel({ b }: { b: BoardDef }) {
   const s = useLab(), bench = benchOf(s), project = useMemo(() => activeProject(b, s.projectId), [b, s.projectId]), [tab, setTab] = useState<"parts" | "code">("parts"), [pick, setPick] = useState(false);
   const key = codeKey(b.id, project?.id ?? null), code = s.code[key] ?? project?.code ?? makeProject(b, "blink").code, warns = useMemo(() => inspect({ board: b, ...bench }), [b, bench.comps, bench.wires]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -104,14 +106,22 @@ export function WirePanel({ b }: { b: BoardDef }) {
       {s.hint && <p role="status" className="mt-3 rounded-lg bg-[#33224a] p-3 text-[13px] leading-snug">{s.hint}</p>}
       {(sel || selWire) && <section className="mt-3 rounded-lg border border-line p-3"><p className="text-[14px] font-medium">{sel ? COMPS[sel.type].name : "Wire"}</p>
         {sel && COMPS[sel.type].variants && <div className="mt-2 flex flex-wrap gap-1">{COMPS[sel.type].variants!.map((v) => <button key={v.v} onClick={() => patchComp(sel.id, { value: v.v })} className={`chip ${sel.value === v.v ? "border-pink bg-pink text-white" : "border-line"}`}>{v.name}</button>)}</div>}
-        <div className="mt-2 flex gap-2">{sel && COMPS[sel.type].legs.length > 1 && sel.type !== "button" && <button className="pill" onClick={() => patchComp(sel.id, { flip: !sel.flip })}>Flip</button>}<button className="pill" onClick={() => remove(s.selected!)}>Remove</button></div></section>}
-      {bench.comps.filter((c) => ["pot", "photo", "button", "sonar"].includes(c.type)).map((c) => <section key={c.id} className="mt-3">
-        {c.type === "button" ? <button className="pill w-full select-none active:bg-pink" onPointerDown={() => press(c.id, true)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") press(c.id, true); }} onKeyUp={() => press(c.id, false)}>Hold to press the button</button>
-          : <label className="block text-[13px]"><span className="flex justify-between"><span>{c.type === "pot" ? "Turn the dial" : c.type === "photo" ? "Room light" : "Distance to your hand"}</span><span className="text-mauve">{c.type === "sonar" ? `${s.distance} centimetres` : `${Math.round(c.state * 100)}%`}</span></span><input type="range" min={c.type === "sonar" ? 2 : 0} max={c.type === "sonar" ? 200 : 100} value={c.type === "sonar" ? s.distance : Math.round(c.state * 100)} onChange={(e) => (c.type === "sonar" ? set({ distance: +e.target.value }) : patchComp(c.id, { state: +e.target.value / 100 }))} /></label>}</section>)}
+        <div className="mt-2 flex gap-2">{sel && !COMPS[sel.type].cross && !COMPS[sel.type].dip && <button className="pill" onClick={() => patchComp(sel.id, { flip: !sel.flip })}>Flip</button>}<button className="pill" onClick={() => remove(s.selected!)}>Remove</button></div></section>}
+      {bench.comps.map((c) => {
+        const hold = (label: string, on: () => void, off: () => void) => <button className="pill w-full select-none active:bg-pink" onPointerDown={on} onPointerUp={off} onPointerLeave={off} onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) on(); }} onKeyUp={off}>{label}</button>;
+        if (c.type === "button") return <section key={c.id} className="mt-3">{hold("Hold to press the button", () => press(c.id, true), () => press(c.id, false))}</section>;
+        if (c.type === "motion") return <section key={c.id} className="mt-3">{hold("Hold to wave at the sensor", () => patchComp(c.id, { state: 1 }), () => c.state > 0.5 && patchComp(c.id, { state: 0 }))}</section>;
+        if (c.type === "switch") return <section key={c.id} className="mt-3"><button className="pill w-full" aria-pressed={c.state > 0.5} onClick={() => patchComp(c.id, { state: c.state > 0.5 ? 0 : 1 })}>Slide the switch {c.state > 0.5 ? "left" : "right"}</button></section>;
+        const name = SLIDE[c.type]; if (!name) return null;
+        const far = c.type === "sonar", shown = far ? `${s.distance} centimetres` : c.type === "temp" ? `${Math.round(degrees(c.state))} degrees Celsius` : `${Math.round(c.state * 100)}%`;
+        const slide = (label: string, value: string, v: number, max: number, f: (n: number) => void) => <label className="block text-[13px]"><span className="flex justify-between"><span>{label}</span><span className="text-mauve">{value}</span></span><input type="range" min={far ? 2 : 0} max={max} value={v} onChange={(e) => f(+e.target.value)} /></label>;
+        return <section key={c.id} className="mt-3">{far ? slide(name, shown, s.distance, 200, (n) => set({ distance: n })) : slide(name, shown, Math.round(c.state * 100), 100, (n) => patchComp(c.id, { state: n / 100 }))}
+          {c.type === "joystick" && <>{slide("Joystick, down to up", `${Math.round((c.state2 ?? 0.5) * 100)}%`, Math.round((c.state2 ?? 0.5) * 100), 100, (n) => patchComp(c.id, { state2: n / 100 }))}<div className="flex gap-2">{hold("Hold to press down", () => patchComp(c.id, { press: true }), () => c.press && patchComp(c.id, { press: false }))}<button className="pill shrink-0 whitespace-nowrap" onClick={() => patchComp(c.id, { state: 0.5, state2: 0.5 })}>Let go</button></div></>}</section>;
+      })}
       <section className="mt-4 border-t border-line/70 pt-3"><div className="flex items-baseline justify-between"><h2 className="text-[19px]">Parts</h2><button className="text-[12px] text-mauve underline underline-offset-2 hover:text-paper" onClick={clearBench}>Clear the breadboard</button></div>
         <button className={`${s.tool === "wire" ? "pill-pink" : "pill"} mt-2 w-full`} aria-pressed={s.tool === "wire"} onClick={() => set({ tool: "wire", hint: null })}>{s.pending ? "Now click where it ends" : "Draw a wire"}</button>
-        <div className="mt-2 grid grid-cols-2 gap-1.5">{PARTS.map((t) => <button key={t} aria-pressed={s.tool === t} onClick={() => set({ tool: s.tool === t ? "wire" : t, value: COMPS[t].def ?? "", flip: false, pending: null, hint: null, selected: null })} className={`min-h-[36px] rounded-lg border px-2 text-[13px] transition-colors ${s.tool === t ? "border-pink bg-pink text-white" : "border-line/80 bg-[#271a3b] hover:border-rose"}`}>{COMPS[t].name}</button>)}</div>
-        {info && <div className="mt-2 text-[13px] leading-snug"><p className="text-[#dccfe6]">{info.what} Click a hole to place it.</p>{info.variants && <div className="mt-2 flex flex-wrap gap-1">{info.variants.map((v) => <button key={v.v} onClick={() => set({ value: v.v })} className={`chip ${s.value === v.v ? "border-pink bg-[#4a2140]" : "border-line"}`}>{s.tool === "led" && <i className="h-2.5 w-2.5 rounded-full" style={{ background: LED_COLOR[v.v] }} />}{v.name}</button>)}</div>}<button className="pill mt-2" onClick={() => set({ flip: !s.flip })}>Flip direction</button></div>}
+        {info && <div className="pop mt-2 rounded-xl border border-pink/60 p-3 text-[13px] leading-snug"><p className="text-[#dccfe6]">{info.what} Click a hole to place it.</p>{info.variants && <div className="mt-2 flex flex-wrap gap-1">{info.variants.map((v) => <button key={v.v} onClick={() => set({ value: v.v })} className={`chip ${s.value === v.v ? "border-pink bg-[#4a2140]" : "border-line"}`}>{s.tool === "led" && <i className="h-2.5 w-2.5 rounded-full" style={{ background: LED_COLOR[v.v] }} />}{v.name}</button>)}</div>}{!info.dip && !info.cross && <button className="pill mt-2" onClick={() => set({ flip: !s.flip })}>Flip direction</button>}</div>}
+        {GROUPS.map((g) => <div key={g} className="mt-3"><h3 className="font-body text-[12px] font-medium text-mauve">{g}</h3><div className="mt-1.5 grid grid-cols-3 gap-1.5">{PARTS.filter((t) => COMPS[t].group === g).map((t) => <button key={t} aria-pressed={s.tool === t} onClick={() => set({ tool: s.tool === t ? "wire" : t, value: COMPS[t].def ?? "", flip: false, pending: null, hint: null, selected: null })} className={`rounded-lg border p-1.5 text-center text-[11.5px] leading-tight transition-colors ${s.tool === t ? "border-pink bg-pink text-white" : "border-line/80 bg-[#271a3b] hover:border-rose"}`}><Thumb id={"c-" + t} make={() => buildComp(t, COMPS[t].def ?? "")} dir={[0.45, 0.6, 1.1]} className="mx-auto w-full max-w-[72px]" />{COMPS[t].name}</button>)}</div></div>)}
       </section>
     </aside>
     <aside className={`panel absolute inset-x-2 bottom-2 flex h-[43vh] flex-col p-3 lg:inset-x-auto lg:bottom-5 lg:right-5 lg:top-[60px] lg:h-auto lg:w-[368px] lg:p-4 ${tab === "parts" ? "max-lg:hidden" : ""}`}>
@@ -121,7 +131,7 @@ export function WirePanel({ b }: { b: BoardDef }) {
         <textarea aria-label="Program" spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" value={code} onChange={(e) => set({ code: { ...s.code, [key]: e.target.value }, error: null })} onScroll={(e) => { if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop; }} onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); document.execCommand("insertText", false, b.language === "arduino" ? "  " : "    "); } }} className="scroll min-w-0 flex-1 resize-none bg-transparent py-3 pr-3 text-[#f3e8fa] outline-none" />
       </div>
       {s.error && <p role="alert" className="mt-2 rounded-lg bg-[#6b1730] p-3 text-[13px] leading-snug">{s.error.line > 0 && <b className="font-semibold">Line {s.error.line}. </b>}{s.error.message}</p>}
-      <p className="mt-3 text-[13px] font-medium">Messages from the board</p>
+      <p className="mt-3 flex items-center justify-between text-[13px] font-medium">Messages from the board{bench.comps.some((c) => c.type === "buzzer") && <button className="chip border-line" aria-pressed={s.sound} onClick={() => set({ sound: !s.sound })}>{s.sound ? "Sound is on" : "Sound is off"}</button>}</p>
       <Serial text={s.serial} running={s.running} />
     </aside>
   </>);

@@ -14,7 +14,7 @@ assert.equal(count("mega", (p) => /^D\d/.test(p.id)), 54); assert.equal(count("m
 assert.equal(count("nano", (p) => /^D\d/.test(p.id)), 14); assert.equal(count("nano", (p) => p.analog), 8); assert.equal(B("nano").pins.length, 30);
 assert.equal(B("pi4").pins.length, 40); assert.equal(count("pi4", (p) => p.net === "GND"), 8); assert.equal(count("pi4", (p) => p.layers.includes("gpio")), 26);
 assert.equal(count("pico", (p) => /^GP\d/.test(p.id)), 26); assert.equal(count("pico", (p) => p.analog), 3); assert.equal(B("pico").pins.length, 40);
-assert.equal(B("esp32").pins.length, 38); assert.equal(B("nodemcu").pins.length, 30); assert.equal(B("microbit").pins.length, 25);
+assert.equal(B("esp32").pins.length, 38); assert.equal(B("pi5").pins.length, 40); assert.equal(B("zero2w").pins.length, 40); assert.equal(count("pico2", (p) => p.analog), 3); assert.equal(count("unor4", (p) => /^D\d/.test(p.id)), 14); assert.equal(count("xiao", (p) => /^D\d/.test(p.id)), 11); assert.equal(count("xiao", (p) => p.analog), 4); assert.equal(B("bluepill").pins.length, 40); assert.equal(count("bluepill", (p) => p.analog), 10); assert.equal(B("nodemcu").pins.length, 30); assert.equal(B("microbit").pins.length, 25);
 
 // Ohm's law: 5 volts, 25 ohm pin, 220 ohm resistor, 2 volt red light plus 10 ohms = 11.8 milliamps
 let c: Circuit = { board: B("uno"), comps: [{ id: "r", type: "resistor", value: "220", hole: "b8", state: 0 }, { id: "l", type: "led", value: "red", hole: "c12", state: 0 }], wires: [{ id: "1", a: "pin:D13", b: "a8", color: "" }, { id: "2", a: "a13", b: "pin:GND1", color: "" }] };
@@ -45,8 +45,19 @@ for (const b of boards) for (const meta of PROJECTS) {
   if (p.id === "distance") { rt.distance = 40; go(500); assert.match(text, /(39|40)(\.\d+)? cm/, tag + text); }
   if (p.id === "motor") { go(500); const m = Object.values(rt.read().motor)[0]; assert.ok(m > 0.6, tag + m); go(2000); assert.equal(Object.values(rt.read().motor)[0], 0, tag); }
   if (p.id === "servo") { go(1100); const a = Object.values(rt.read().servo)[0]!; assert.ok(a > 60 && a < 120, tag + a); }
+  const lit = (k: string) => { const o = rt.read().led, f = Object.keys(o).find((x) => x.endsWith("." + k)); return f ? o[f] : -1; };
+  if (p.id === "tune") { go(150); assert.ok(Math.abs(rt.read().tone - 262) < 1, tag + rt.read().tone); go(350); assert.ok(Math.abs(rt.read().tone - 294) < 1, tag + rt.read().tone); }
+  if (p.id === "colours") { go(500); assert.ok(lit("red") > 0.3 && lit("green") === 0 && lit("blue") > 0.02, tag); go(2000); assert.ok(lit("red") === 0 && lit("green") > 0.05, tag); }
+  if (p.id === "thermo") { set("temp", 0.5); go(1200); const last = +text.trim().split("\n").pop()!.split(" ")[0]; assert.ok(Math.abs(last - 20) < 1.2, tag + text); }
+  if (p.id === "alarm") { set("motion", 0); go(500); assert.equal(led(), 0, tag); set("motion", 1); go(500); assert.ok(led() > 0.2 && /Someone/.test(text), tag); }
+  if (p.id === "count") { go(300); assert.ok(lit("a") > 0.05 && lit("g") === 0, tag); go(700); assert.ok(lit("a") === 0 && lit("b") > 0.1 && lit("c") > 0.1, tag); }
+  if (p.id === "stick") { const j = cir.comps.find((k) => k.type === "joystick")!; j.state = 1; j.state2 = 0; go(300); assert.ok(lit("red") > 0.3 && lit("blue") < 0.05, `${tag} ${lit("red")} ${lit("blue")}`); j.state = 0; j.state2 = 1; go(300); assert.ok(lit("red") < 0.05 && lit("blue") > 0.05, tag); }
+  if (p.id === "rainbow") { go(300); const px = Object.values(rt.read().pixels)[0]; assert.equal(px.length, 8, tag); assert.ok(new Set(px).size > 5, tag); }
+  if (p.id === "hello") { go(1500); const d = Object.values(rt.read().screen)[0]!; assert.ok(d && d.some((o) => o.s?.includes("Hello")), tag); }
   assert.equal(rt.notes.size, 0, tag + [...rt.notes]); n++;
 }
+const alone = (id: string, type: any, hole: string, wires: [string, string][], state = 1): Circuit => ({ board: B(id), comps: [{ id: "x", type, value: "", hole, state, state2: state }], wires: wires.map(([a, b], i) => ({ id: "w" + i, a, b, color: "" })) });
+assert.match(inspect(alone("uno", "rgb", "c5", [["pin:D9", "a5"], ["a6", "pin:GND1"]]))[0].text, /burn out your colour light/); assert.match(inspect(alone("pico", "joystick", "c3", [["pin:GND1", "a3"], ["pin:VBUS", "a4"], ["pin:GP26", "a5"]]))[0].text, /could get 5\.0 volts/); assert.match(inspect(alone("uno", "temp", "c3", [["pin:GND1", "a3"], ["pin:5V", "a5"]]))[0].text, /swapped/);
 const bad = (src: string, re: RegExp, id = "uno") => { const rt = new Runtime(() => ({ board: B(id), comps: [], wires: [] }), () => {}); rt.start(src); for (let i = 0; i < 5; i++) rt.tick(16); assert.match(rt.error?.message ?? "none", re); };
-bad("void setup() { pinMode(13, OUTPUT) }\nvoid loop() {}", /semicolon/); bad("void setup() { tone(8, 440); }\nvoid loop() {}", /not something this lab knows/); bad("void setup() { analogWrite(4, 10); }\nvoid loop() {}", /cannot fade/); bad("from machine import Pin\nled = Pin(99, Pin.OUT)", /no pin called/, "pico"); bad("while True:\nprint(1)", /spaces at the start/, "pico");
+bad("void setup() { pinMode(13, OUTPUT) }\nvoid loop() {}", /semicolon/); bad("void setup() { shiftOut(8); }\nvoid loop() {}", /not something this lab knows/); bad("void setup() { analogWrite(4, 10); }\nvoid loop() {}", /cannot fade/); bad("from machine import Pin\nled = Pin(99, Pin.OUT)", /no pin called/, "pico"); bad("while True:\nprint(1)", /spaces at the start/, "pico");
 console.log(`All good: ${boards.length} boards, ${n} project runs, warnings and error messages.`);

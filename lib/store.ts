@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { boardById } from "@/data/boards";
-import { makeProject, type Project, type ProjectStep } from "@/data/projects";
+import { activeProject, makeProject, type Project, type ProjectStep } from "@/data/projects";
 import { COMPS, holeById, type CompType } from "@/models/components";
 import { filledHoles, strip, type Comp, type Wire } from "@/sim/circuit";
 
@@ -17,7 +17,7 @@ type State = {
   layers: Record<LayerKey, boolean>; tour: boolean; tip: Tip; focus: { at: [number, number, number]; dist: number } | null; camKey: number;
   placed: Record<string, string[]>; joints: Record<string, Record<number, "good" | "cold">>; solder: boolean; drag: string | null; card: Tip; hint: string | null; autoSolder: boolean;
   benches: Record<string, Bench>; demo: Bench | null; tool: "wire" | CompType | null; value: string; flip: boolean; pending: string | null; selected: string | null;
-  projectId: string | null; code: Record<string, string>; running: boolean; serial: string; error: { message: string; line: number } | null; notes: string[]; distance: number;
+  projectId: string | null; code: Record<string, string>; running: boolean; serial: string; error: { message: string; line: number } | null; notes: string[]; distance: number; sound: boolean;
   rec: boolean; clean: boolean; cinematic: boolean; vertical: boolean; shot: Shot | null;
   set: (p: Partial<State> | ((s: State) => Partial<State>)) => void;
 };
@@ -26,7 +26,7 @@ export const useLab = create<State>()(persist((set) => ({
   layers: { silk: true, names: false, power: true, ground: true, gpio: true, analog: true, comms: true }, tour: false, tip: null, focus: null, camKey: 0,
   placed: {}, joints: {}, solder: false, drag: null, card: null, hint: null, autoSolder: false,
   benches: {}, demo: null, tool: "wire", value: "", flip: false, pending: null, selected: null,
-  projectId: null, code: {}, running: false, serial: "", error: null, notes: [], distance: 25,
+  projectId: null, code: {}, running: false, serial: "", error: null, notes: [], distance: 25, sound: true,
   rec: false, clean: false, cinematic: false, vertical: false, shot: null,
   set,
 }), {
@@ -41,9 +41,12 @@ export const useLab = create<State>()(persist((set) => ({
 const get = useLab.getState, set = (p: Parameters<State["set"]>[0]) => get().set(p);
 
 export const board = () => boardById(get().boardId);
-export const benchOf = (s: State) => s.demo ?? s.benches[s.boardId] ?? EMPTY;
+/** Every project keeps its own breadboard, and so does free tinkering. */
+const benchKey = (s: State) => { const p = activeProject(boardById(s.boardId), s.projectId); return p ? `${s.boardId}/${p.id}` : s.boardId; };
+const saved = (s: State) => s.benches[benchKey(s)] ?? EMPTY;
+export const benchOf = (s: State) => s.demo ?? saved(s);
 export const uid = () => Math.random().toString(36).slice(2, 9);
-const saveBench = (f: (b: Bench) => Bench) => set((s) => ({ benches: { ...s.benches, [s.boardId]: f(s.benches[s.boardId] ?? EMPTY) } }));
+const saveBench = (f: (b: Bench) => Bench) => set((s) => ({ benches: { ...s.benches, [benchKey(s)]: f(saved(s)) } }));
 
 export function go(p: { mode?: Mode; boardId?: string; view?: "pick" | "work" }) {
   set((s) => ({ ...p, solder: false, tour: false, tip: null, focus: null, card: null, hint: null, drag: null, running: false, pending: null, selected: null, serial: "", error: null, notes: [], demo: null, autoSolder: false, camKey: s.camKey + 1, projectId: p.boardId && p.boardId !== s.boardId ? null : s.projectId }));
@@ -51,15 +54,15 @@ export function go(p: { mode?: Mode; boardId?: string; view?: "pick" | "work" })
 // ---------- wiring ----------
 export function occupied(b: Bench) { return new Set([...b.comps.flatMap(filledHoles), ...b.wires.flatMap((w) => [w.a, w.b])]); }
 export function canPlace(b: Bench, c: Pick<Comp, "type" | "hole" | "flip">) {
-  const row = c.hole[0]; if (row === "T" || row === "B") return false; if (COMPS[c.type].cross && row !== "e") return false;
+  const row = c.hole[0]; if (row === "T" || row === "B") return false; if (COMPS[c.type].cross && row !== "e") return false; if (COMPS[c.type].dip && row !== "g") return false;
   const o = occupied(b); return filledHoles(c).every((h) => holeById.has(h) && !o.has(h));
 }
 export function addComp(type: CompType, value: string, hole: string, flip = false) {
-  const b = get().benches[get().boardId] ?? EMPTY; if (!canPlace(b, { type, hole, flip })) return false;
-  saveBench((x) => ({ ...x, comps: [...x.comps, { id: uid(), type, value, hole, flip, state: type === "button" ? 0 : 0.5 }] })); return true;
+  const b = saved(get()); if (!canPlace(b, { type, hole, flip })) return false;
+  saveBench((x) => ({ ...x, comps: [...x.comps, { id: uid(), type, value, hole, flip, state: ["button", "motion", "switch"].includes(type) ? 0 : 0.5, state2: 0.5 }] })); return true;
 }
 export function addWire(a: string, b: string, color?: string) {
-  const cur = get().benches[get().boardId] ?? EMPTY, o = occupied(cur); if (a === b || (!a.startsWith("pin:") && o.has(a)) || (!b.startsWith("pin:") && o.has(b))) return false;
+  const cur = saved(get()), o = occupied(cur); if (a === b || (!a.startsWith("pin:") && o.has(a)) || (!b.startsWith("pin:") && o.has(b))) return false;
   const pal = ["#ff4d8d", "#ffd23f", "#4fd18b", "#58a6ff", "#ff8a3d", "#c58bff"], bd = board(), n = strip(a, bd) + strip(b, bd);
   saveBench((x) => ({ ...x, wires: [...x.wires, { id: uid(), a, b, color: color ?? (/net:GND|T-|B-/.test(n) ? "#3a3a46" : /net:5V|net:3V3|T\+|B\+/.test(n) ? "#ff4d5e" : pal[x.wires.length % pal.length]) }] })); return true;
 }
@@ -69,7 +72,7 @@ export const clearBench = () => { saveBench(() => EMPTY); set({ running: false, 
 
 export const stepDone = (st: ProjectStep, b: Bench): boolean => {
   const bd = board();
-  if (st.kind === "part") return b.comps.some((c) => c.type === st.type && c.hole === st.hole && c.value === st.value && (!c.flip || ["resistor", "photo", "button", "pot"].includes(c.type)));
+  if (st.kind === "part") return b.comps.some((c) => c.type === st.type && c.hole === st.hole && c.value === st.value && (!c.flip || ["resistor", "photo", "button", "pot", "digit"].includes(c.type)));
   const k = (x: string, y: string) => [strip(x, bd), strip(y, bd)].sort().join("|"); return b.wires.some((w) => k(w.a, w.b) === k(st.a, st.b));
 };
 /** Adds one guided step. Moves anything that is in the way. */

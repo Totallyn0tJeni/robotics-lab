@@ -11,9 +11,11 @@ const bus: Record<number, string> = {
   2: "Data line of the two-wire bus.", 3: "Clock line of the two-wire bus.", 14: "Sends serial messages.", 15: "Receives serial messages.",
   7: "Chip select 1 of the serial peripheral bus.", 8: "Chip select 0 of the serial peripheral bus.", 9: "Data-in of the serial peripheral bus.", 10: "Data-out of the serial peripheral bus.", 11: "Clock of the serial peripheral bus.",
 };
-const count: Record<string, number> = {};
-const pins: PinDef[] = order.map((o, i) => {
-  const x = at(8.37, Math.floor(i / 2)), y = i % 2 ? 53.77 : 51.23;
+/** The 40-pin header is the same on every modern Raspberry Pi. x0 and y0 locate pin 1. */
+export function header40(x0: number, y0: number): PinDef[] {
+  const count: Record<string, number> = {};
+  return order.map((o, i) => {
+  const x = at(x0, Math.floor(i / 2)), y = i % 2 ? y0 + 2.54 : y0;
   const uid = (s: string) => `${s}${(count[s] = (count[s] ?? 0) + 1)}`;
   let p: PinDef;
   if (o === "G") p = gnd(uid("GND"), x, y);
@@ -23,7 +25,9 @@ const pins: PinDef[] = order.map((o, i) => {
   else p = io(`GPIO${o}`, `${o}`, x, y, o, V, bus[o] ?? "", { pwm: true, layers: bus[o] ? ["comms"] : [] });
   p.desc = `Physical pin ${i + 1}. ` + p.desc;
   return p;
-});
+  });
+}
+const pins = header40(8.37, 51.23);
 export const pi4: BoardDef = {
   id: "pi4", name: "Raspberry Pi 4 Model B", short: "Pi 4", type: "Single-board computer", chip: "Broadcom BCM2711", clock: "1.8 gigahertz, 4 cores", volts: 3.3,
   digital: "26 general pins on a 40-pin header", analog: "No analog inputs", goodFor: "Cameras, servers, screens and robots that think",

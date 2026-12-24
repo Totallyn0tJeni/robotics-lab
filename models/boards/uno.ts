@@ -52,7 +52,7 @@ export const uno: BoardDef = {
   language: "arduino", w: 68.58, d: 53.34, outline: unoOutline, corner: 0.6,
   holes: [[13.97, 2.54, 1.6], [15.24, 50.8, 1.6], [66.04, 7.62, 1.6], [66.04, 35.56, 1.6]],
   mask: "#0b6f86", pinStyle: "female", pins,
-  maxPinCurrent: 0.04, adcMax: 1023,
+  maxPinCurrent: 0.04, adcMax: 1023, twoWire: [["SDA", "SCL"], ["A4", "A5"]], builtin: { pin: "D13" },
   source: "Arduino Uno R3 datasheet A000066 and the ATmega328P datasheet",
   silk: [["UNO", 52, 34, 5], ["DIGITAL (PWM~)", 46, 44.6, 1.7], ["POWER", 37, 7.6, 1.7], ["ANALOG IN", 57, 7.6, 1.7], ["ON", 60.6, 40, 1.3], ["L", 26, 38.6, 1.3], ["TX", 26, 34.7, 1.3], ["RX", 26, 32, 1.3], ["RESET", 9, 44, 1.2]],
   parts: [
