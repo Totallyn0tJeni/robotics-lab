@@ -119,7 +119,7 @@ export function solve(c: Circuit, drives: Drives, leakTo = 0): Solution {
   for (const d of dio) { volts[d.id] = at(d.a) - at(d.k); amps[d.id] = d.on ? Math.max(0, (volts[d.id] - d.vf) / d.r) : 0; }
   for (const q of bjt) amps[q.id] = q.s === 0 ? 0 : q.s === 1 ? (BETA * (at(q.b) - at(q.e) - 0.7)) / 5 : at(q.c) - at(q.e) - 0.1;
   for (const s of src) { const i = (s.v - at(s.n)) / s.r; if (s.name.startsWith("pin:")) pinAmps[s.name.slice(4)] = i; else if (s.name.startsWith("net:")) supply = Math.max(supply, i); }
-  return { v: (t) => { const k = node(t); return k === gndKey ? 0 : idx.has(k) ? V[idx.get(k)!] : 0; }, amps, volts, pinAmps, supplyAmps: supply };
+  return { v: (t) => { const k = node(t); return k === gndKey ? 0 : idx.has(k) ? V[idx.get(k)!] : leakTo * c.board.volts; }, amps, volts, pinAmps, supplyAmps: supply };
 }
 
 export const usedPins = (c: Circuit): PinDef[] => {

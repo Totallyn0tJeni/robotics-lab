@@ -5,7 +5,7 @@ import { Heart } from "@/components/Icons";
 const MODES = [
   { k: "explore", t: "Explore", d: "Spin fourteen real boards. Point at any pin and read what it does, in plain words.", go: "Meet the boards" },
   { k: "build", t: "Build", d: "Start with a bare board. Snap in every part, then solder the joints yourself.", go: "Pick up a part" },
-  { k: "wire", t: "Wire", d: "Plug in lights, sensors, a buzzer, even a tiny screen. Run real code and watch it react.", go: "Wire a light" },
+  { k: "wire", t: "Wire", d: "Plug in lights, sensors, even a tiny screen. Run real code, then try to repair 13 broken circuits.", go: "Wire a light" },
 ];
 export default function Home() {
   return (<div className="lab-bg min-h-screen">

@@ -54,6 +54,12 @@ export class Runtime {
     if (!this.gen) return; const end = this.time + Math.min(ms, 100); let guard = 0;
     try { while (this.gen && guard++ < 4000) { if (this.sleep > 0) { const room = end - this.time; if (this.sleep > room) { this.sleep -= room; this.time = end; return; } this.time += this.sleep; this.sleep = 0; } const r = this.gen.next(); if (r.done) { this.gen = null; this.done = true; return; } this.sleep = r.value || 0; } } catch (e) { this.fail(e); }
   }
+  /** The voltage at one hole or pin right now, averaged over fast pulses. Null means nothing holds it, so a meter would show noise. */
+  voltage(t: string): number | null {
+    const c = this.getCircuit(), cuts = [0, 1]; for (const id in this.pins) { const d = this.pins[id].duty; if (d !== undefined && d > 0 && d < 1) cuts.push(d); } cuts.sort((a, b) => a - b); let v = 0;
+    for (let i = 0; i + 1 < cuts.length; i++) { const w = cuts[i + 1] - cuts[i]; if (w < 1e-6) continue; const d = this.drives((cuts[i] + cuts[i + 1]) / 2), a = solve(c, d, 0).v(t); if (i === 0 && Math.abs(a - solve(c, d, 1).v(t)) > 0.2 * c.board.volts) return null; v += a * w; }
+    return v;
+  }
   /** Average over one fast-pulse cycle, splitting it at each pin's switching moment. */
   read(): Readout {
     const c = this.getCircuit(), cuts = [0, 1]; for (const id in this.pins) { const d = this.pins[id].duty; if (d !== undefined && d > 0 && d < 1) cuts.push(d); } cuts.sort((a, b) => a - b);

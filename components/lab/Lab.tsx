@@ -5,8 +5,10 @@ import { Canvas } from "@react-three/fiber";
 import { hasGraphics, NoGraphics } from "../NoGraphics";
 import * as THREE from "three";
 import { boardById, boards } from "@/data/boards";
+import { FAULTS, FIX } from "@/data/faults";
 import { PROJECTS } from "@/data/projects";
-import { go, useLab, type Mode } from "@/lib/store";
+import { unpack } from "@/lib/share";
+import { go, openShared, useLab, type Mode } from "@/lib/store";
 import { Effects, Lights, useLite, Watch } from "./World";
 import Carousel from "./Carousel";
 import ExploreScene from "./ExploreScene";
@@ -16,10 +18,11 @@ import { BuildPanel, ExplorePanel, Heart, PickPanel, RecordPanel, Spark, Tooltip
 
 const MODES: [Mode, string][] = [["explore", "Explore"], ["build", "Build"], ["wire", "Wire"]];
 export default function Lab() {
-  const mode = useLab((s) => s.mode), view = useLab((s) => s.view), b = boardById(useLab((s) => s.boardId)), ready = useLab((s) => s.ready), rec = useLab((s) => s.rec), [boot, setBoot] = useState(false), [lite, setLite] = useLite(), [low, setLow] = useState(false), [ok] = useState(hasGraphics), [w, setW] = useState({ w: 1280, h: 800 });
+  const mode = useLab((s) => s.mode), view = useLab((s) => s.view), b = boardById(useLab((s) => s.boardId)), ready = useLab((s) => s.ready), rec = useLab((s) => s.rec), brokenLink = useLab((s) => s.hint), [boot, setBoot] = useState(false), [lite, setLite] = useLite(), [low, setLow] = useState(false), [ok] = useState(hasGraphics), [w, setW] = useState({ w: 1280, h: 800 });
   useEffect(() => {
     const q = new URLSearchParams(location.search), m = q.get("mode") as Mode, id = q.get("board"), pr = q.get("project");
-    Promise.resolve(useLab.persist.rehydrate()).then(() => { useLab.setState({ mode: MODES.some((x) => x[0] === m) ? m : "explore", view: id ? "work" : "pick", rec: false, clean: false, shot: null, ...(boards.some((x) => x.id === id) ? { boardId: id! } : {}), ...(pr && PROJECTS.some((x) => x.id === pr) ? { projectId: pr } : {}) }); setBoot(true); });
+    const link = /^#circuit=([\w-]+)$/.exec(location.hash)?.[1];
+    Promise.all([useLab.persist.rehydrate(), link ? unpack(link) : null]).then(([, got]) => { useLab.setState({ mode: MODES.some((x) => x[0] === m) ? m : "explore", view: id ? "work" : "pick", rec: false, clean: false, shot: null, ...(boards.some((x) => x.id === id) ? { boardId: id! } : {}), ...(pr && (PROJECTS.some((x) => x.id === pr) || FAULTS.some((x) => FIX + x.id === pr)) ? { projectId: pr } : {}) }); if (got) { useLab.setState({ mode: "wire", view: "work" }); openShared(got.board.id, got.bench, got.code); } else if (link) useLab.setState({ mode: "wire", view: "pick", hint: "That circuit link is damaged or incomplete. Ask for it again, or start your own." }); setBoot(true); });
     const f = () => setW({ w: innerWidth, h: innerHeight }); f(); addEventListener("resize", f); if (q.has("debug")) (window as any).lab = useLab; return () => removeEventListener("resize", f);
   }, []);
   useEffect(() => { if (!boot) return; const q = new URLSearchParams(location.search); q.set("mode", mode); q.delete("project"); if (view === "work") q.set("board", b.id); else q.delete("board"); history.replaceState(null, "", "?" + q); document.title = `${view === "work" ? b.name : "The lab"} · Robotics Lab`; }, [boot, mode, view, b]);
@@ -41,6 +44,7 @@ export default function Lab() {
         <nav aria-label="Lab modes" className="ml-auto flex rounded-full border border-line bg-plum/90 p-1 lg:absolute lg:left-1/2 lg:ml-0 lg:-translate-x-1/2">{MODES.map(([k, n]) => <button key={k} aria-pressed={mode === k} onClick={() => go({ mode: k })} className={`min-h-[32px] rounded-full px-4 text-[13px] font-medium ${mode === k ? "bg-pink text-white" : "text-mauve hover:text-paper"}`}>{n}</button>)}</nav>
       </header>
       {view === "work" && <button className="pill absolute left-3 top-[60px] sm:left-5" onClick={() => go({ view: "pick" })}>← All boards</button>}
+      {view === "pick" && brokenLink && <p role="alert" className="panel absolute inset-x-0 top-[112px] z-10 mx-auto w-fit max-w-[90vw] px-4 py-3 text-[14px]">{brokenLink}</p>}
       {view === "pick" ? <><p className="pointer-events-none absolute inset-x-0 top-[66px] flex items-center justify-center gap-2 font-heading text-[24px]">Pick a board to meet <Spark /></p><PickPanel b={b} /></> : mode === "explore" ? <ExplorePanel b={b} /> : mode === "build" ? <BuildPanel b={b} /> : <WirePanel b={b} />}
       <Tooltip />
     </>}

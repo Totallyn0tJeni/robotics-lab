@@ -5,6 +5,10 @@ import { PROJECTS, makeProject, whyNot } from "../data/projects";
 import { filledHoles, inspect, legHoles, solve, type Circuit } from "./circuit";
 import { holeById } from "../models/components";
 import { Runtime } from "./runtime";
+import { behaves } from "./check";
+import { FAULTS, benchFrom, breakIt, canFix } from "../data/faults";
+import { QUIZ } from "../data/quiz";
+import { clean, pack, unpack } from "../lib/share";
 
 const B = (id: string) => boards.find((b) => b.id === id)!;
 for (const b of boards) { assert.equal(new Set(b.pins.map((p) => p.id)).size, b.pins.length, b.id + " ids"); const inHeaders = b.parts.flatMap((p) => p.pins ?? []); if (b.pinStyle !== "edge") assert.deepEqual([...inHeaders].sort(), b.pins.map((p) => p.id).sort(), b.id + " headers"); }
@@ -60,4 +64,17 @@ const alone = (id: string, type: any, hole: string, wires: [string, string][], s
 assert.match(inspect(alone("uno", "rgb", "c5", [["pin:D9", "a5"], ["a6", "pin:GND1"]]))[0].text, /burn out your colour light/); assert.match(inspect(alone("pico", "joystick", "c3", [["pin:GND1", "a3"], ["pin:VBUS", "a4"], ["pin:GP26", "a5"]]))[0].text, /could get 5\.0 volts/); assert.match(inspect(alone("uno", "temp", "c3", [["pin:GND1", "a3"], ["pin:5V", "a5"]]))[0].text, /swapped/);
 const bad = (src: string, re: RegExp, id = "uno") => { const rt = new Runtime(() => ({ board: B(id), comps: [], wires: [] }), () => {}); rt.start(src); for (let i = 0; i < 5; i++) rt.tick(16); assert.match(rt.error?.message ?? "none", re); };
 bad("void setup() { pinMode(13, OUTPUT) }\nvoid loop() {}", /semicolon/); bad("void setup() { shiftOut(8); }\nvoid loop() {}", /not something this lab knows/); bad("void setup() { analogWrite(4, 10); }\nvoid loop() {}", /cannot fade/); bad("from machine import Pin\nled = Pin(99, Pin.OUT)", /no pin called/, "pico"); bad("while True:\nprint(1)", /spaces at the start/, "pico");
-console.log(`All good: ${boards.length} boards, ${n} project runs, warnings and error messages.`);
+// The voltage meter: 11.8 milliamps through a 25 ohm pin leaves 4.71 volts at the resistor, and 2.12 across the light.
+{ const p = makeProject(B("uno"), "blink"), bench = benchFrom(p), rt = new Runtime(() => ({ board: B("uno"), ...bench }), () => {}); rt.start(p.code); for (let i = 0; i < 5; i++) rt.tick(20);
+  assert.ok(Math.abs(rt.voltage("b8")! - 4.706) < 0.02 || Math.abs(rt.voltage("a8")! - 4.706) < 0.02, "meter " + rt.voltage("a8")); assert.ok(Math.abs(rt.voltage("e12")! - 2.118) < 0.02, "meter " + rt.voltage("e12")); assert.ok(Math.abs(rt.voltage("e13")!) < 0.01); assert.equal(rt.voltage("j25"), null); assert.ok(Math.abs(rt.voltage("pin:5V")! - 5) < 0.02); }
+// Every puzzle must really be broken, the working version must pass, and the danger warnings must not give it away.
+let f = 0;
+for (const b of boards) for (const x of FAULTS) { if (!canFix(b, x)) continue; const p = makeProject(b, x.project), tag = b.id + "/fix/" + x.id, good = behaves(x.project, b, benchFrom(p), p.code); assert.ok(good.ok, tag + " original: " + good.why); const y = breakIt(x, b), v = behaves(x.project, b, y, y.code); assert.ok(!v.ok, tag + " still works"); assert.equal(inspect({ board: b, ...y }).filter((w) => w.level === "stop").length, 0, tag + " danger"); f++; }
+for (const p of PROJECTS) { assert.equal(QUIZ[p.id]?.length, 3, p.id + " quiz"); for (const q of QUIZ[p.id]) assert.equal(new Set(q.options).size, 3); }
+(async () => {
+  for (const b of boards) { const p = makeProject(b, "blink"), bench = benchFrom(p), back = await unpack(await pack(b.id, bench, p.code)); assert.ok(back && back.board.id === b.id && back.code === p.code, b.id + " share"); assert.equal(back!.bench.comps.length, bench.comps.length); assert.equal(back!.bench.wires.length, bench.wires.length); assert.ok(behaves("blink", b, back!.bench, back!.code).ok); }
+  assert.equal(await unpack("not-a-circuit"), null); assert.equal(await unpack(""), null); assert.equal(clean({ v: 1, b: "nope", c: [], w: [] }), null);
+  const odd = clean({ v: 1, b: "uno", c: [["bomb", "", "a1"], ["led", "<b>", "c5"], ["led", "red", "z99"], ["led", "red", "c5"], ["digit", "", "a3"]], w: [["pin:D13", "pin:XX"], ["a1", "a1"], ["pin:D13", "a5", "javascript:1"], [1, 2]], s: 42 })!;
+  assert.equal(odd.bench.comps.length, 1); assert.equal(odd.bench.comps[0].value, "red"); assert.equal(odd.bench.wires.length, 1); assert.equal(odd.bench.wires[0].color, "#ff4d8d"); assert.equal(odd.code, "");
+console.log(`All good: ${boards.length} boards, ${n} project runs, ${f} puzzles, quizzes, share links, warnings and error messages.`);
+})();

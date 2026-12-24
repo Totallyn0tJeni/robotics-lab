@@ -106,9 +106,12 @@ export default function WireScene({ b, pad }: { b: BoardDef; pad: [number, numbe
   useEffect(() => { m.glows.forEach((g) => (g.emissiveIntensity = 3)); }, [m]);
   useEffect(() => { const up = () => { if (pressed) press(pressed, false); if (controls) controls.enabled = true; }; window.addEventListener("pointerup", up); return () => window.removeEventListener("pointerup", up); }, [controls]);
   useEffect(() => { const t = new THREE.Matrix4(); b.pins.forEach((p, i) => { const q = layout.pos("pin:" + p.id); pinHits.current!.setMatrixAt(i, t.makeTranslation(...q)); }); holes.forEach((h, i) => holeHits.current!.setMatrixAt(i, t.makeTranslation(h.x, BB.h + 0.3, h.z))); for (const r of [pinHits, holeHits]) { r.current!.instanceMatrix.needsUpdate = true; r.current!.computeBoundingSphere(); } }, [b, layout]);
-  const lastNote = useRef(0);
+  const lastNote = useRef(0), meter = useRef(0);
   useFrame((_, dt) => {
     if (running) { rt.distance = useLab.getState().distance; rt.tick(dt * 1000); if (rt.error) useLab.setState({ error: rt.error, running: false }); if (rt.done) { rt.done = false; } if (rt.notes.size !== lastNote.current) { lastNote.current = rt.notes.size; useLab.setState({ notes: [...rt.notes] }); } }
+    if (hot && (meter.current += dt) > 0.12) { // the pointer doubles as a voltage meter
+      meter.current = 0; const tip = useLab.getState().tip, v = rt.voltage(hot), live = v === null ? "Nothing holds this steady" : `${Math.abs(v) < 0.005 ? "0.00" : v.toFixed(2)} volts right now`; if (tip && tip.live !== live) useLab.setState({ tip: { ...tip, live } });
+    }
     if (running || dirty.current) { dirty.current = false; out.current = rt.read(); playNote(running && useLab.getState().sound && document.visibilityState === "visible" ? out.current.tone : 0); m.builtin.forEach((g) => (g.emissiveIntensity = out.current!.builtin * 5)); }
   });
   const project = useMemo(() => (demo ? null : activeProject(b, projectId)), [b, projectId, demo]), next = project?.steps.find((s) => !stepDone(s, bench)) ?? null;
@@ -116,7 +119,7 @@ export default function WireScene({ b, pad }: { b: BoardDef; pad: [number, numbe
   const inBoard = plan && legHoles(plan).every((h) => holeById.has(h)) && !/^[TB]/.test(plan.hole);
   const strip = hot && !hot.startsWith("pin:") ? holeById.get(hot)!.strip : null;
 
-  const over = (t: string) => { setHot(t); if (t.startsWith("pin:")) { const p = b.pins.find((q) => q.id === t.slice(4))!; useLab.setState({ tip: { title: pinTitle(p), text: p.desc, tag: pinTag(p) } }); } else { const h = holeById.get(t)!, rail = /^[TB]/.test(t); useLab.setState({ tip: { title: rail ? (h.strip.endsWith("+") ? "Red plus rail" : "Blue minus rail") : `Hole ${t}`, text: rail ? "The whole long row is joined inside. Perfect for sharing power or ground." : "These five glowing holes are joined by a metal strip inside.", tag: "Breadboard" } }); } };
+  const over = (t: string) => { setHot(t); meter.current = 1; if (t.startsWith("pin:")) { const p = b.pins.find((q) => q.id === t.slice(4))!; useLab.setState({ tip: { title: pinTitle(p), text: p.desc, tag: pinTag(p) } }); } else { const h = holeById.get(t)!, rail = /^[TB]/.test(t); useLab.setState({ tip: { title: rail ? (h.strip.endsWith("+") ? "Red plus rail" : "Blue minus rail") : `Hole ${t}`, text: rail ? "The whole long row is joined inside. Perfect for sharing power or ground." : "These five glowing holes are joined by a metal strip inside.", tag: "Breadboard" } }); } };
   const click = (t: string) => {
     const s = useLab.getState(); if (s.demo) return;
     if (comp) { if (plan && okay) { addComp(comp, value || COMPS[comp].def || "", plan.hole, flip); s.set({ hint: null }); } else s.set({ hint: COMPS[comp].dip ? "The display sits across the middle gap and needs five free columns." : COMPS[comp].cross ? "The button sits across the middle gap and needs four free holes." : "That spot is taken or too close to the edge. Try another hole." }); return; }

@@ -7,7 +7,7 @@ const G = (...n: number[]) => n.map((x) => `GPIO${x}`), GP = (...n: number[]) =>
 const UNO: Pins = { led: "D13", btn: "D2", fade: "D9", ana: "A0", ana2: "A1", trig: "D7", echo: "D6", motor: "D3", servo: "D9", buzz: "D8", rgb: ["D9", "D10", "D11"], seg: D(2, 3, 4, 5, 6, 7, 8), pir: "D2", strip: "D6" };
 const PI: Pins = { led: "GPIO17", btn: "GPIO27", fade: "GPIO18", trig: "GPIO23", echo: "GPIO24", motor: "GPIO18", servo: "GPIO18", buzz: "GPIO18", rgb: ["GPIO17", "GPIO27", "GPIO22"], seg: G(5, 6, 13, 19, 26, 16, 20), pir: "GPIO4" };
 const PICO: Pins = { led: "GP15", btn: "GP14", fade: "GP15", ana: "GP26", ana2: "GP27", trig: "GP17", echo: "GP16", motor: "GP15", servo: "GP15", buzz: "GP15", rgb: ["GP13", "GP14", "GP15"], seg: GP(2, 3, 4, 5, 6, 7, 8), pir: "GP16" };
-const PINS: Record<string, Pins> = {
+export const PINS: Record<string, Pins> = {
   uno: UNO, unor4: UNO, mega: UNO, nano: UNO, pi4: PI, pi5: PI, zero2w: PI, pico: PICO, pico2: PICO,
   xiao: { led: "D10", btn: "D9", fade: "D10", ana: "D0", ana2: "D1", trig: "D7", echo: "D8", motor: "D10", servo: "D10", buzz: "D10", rgb: ["D8", "D9", "D10"], seg: D(0, 1, 2, 3, 4, 5, 6), pir: "D7" },
   esp32: { led: "GPIO26", btn: "GPIO27", fade: "GPIO26", ana: "GPIO34", ana2: "GPIO35", trig: "GPIO25", echo: "GPIO33", motor: "GPIO26", servo: "GPIO18", buzz: "GPIO26", rgb: ["GPIO25", "GPIO26", "GPIO27"], seg: G(13, 14, 27, 26, 25, 33, 32), pir: "GPIO27" },

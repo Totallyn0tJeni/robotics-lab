@@ -2,13 +2,14 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { boardById } from "@/data/boards";
 import { activeProject, makeProject, type Project, type ProjectStep } from "@/data/projects";
+import { activeFault, breakIt, FIX } from "@/data/faults";
 import { COMPS, holeById, type CompType } from "@/models/components";
 import { filledHoles, strip, type Comp, type Wire } from "@/sim/circuit";
 
 export type Mode = "explore" | "build" | "wire";
 export type LayerKey = "silk" | "names" | "power" | "ground" | "gpio" | "analog" | "comms";
 export type Bench = { comps: Comp[]; wires: Wire[] };
-export type Tip = { title: string; text: string; tag?: string } | null;
+export type Tip = { title: string; text: string; tag?: string; live?: string } | null;
 export type Shot = "chip" | "solder" | "blink" | "motor" | "carousel";
 const EMPTY: Bench = { comps: [], wires: [] };
 
@@ -17,6 +18,7 @@ type State = {
   layers: Record<LayerKey, boolean>; tour: boolean; tip: Tip; focus: { at: [number, number, number]; dist: number } | null; camKey: number;
   placed: Record<string, string[]>; joints: Record<string, Record<number, "good" | "cold">>; solder: boolean; drag: string | null; card: Tip; hint: string | null; autoSolder: boolean;
   benches: Record<string, Bench>; demo: Bench | null; tool: "wire" | CompType | null; value: string; flip: boolean; pending: string | null; selected: string | null;
+  scores: Record<string, number>; fixed: Record<string, true>;
   projectId: string | null; code: Record<string, string>; running: boolean; serial: string; error: { message: string; line: number } | null; notes: string[]; distance: number; sound: boolean;
   rec: boolean; clean: boolean; cinematic: boolean; vertical: boolean; shot: Shot | null;
   set: (p: Partial<State> | ((s: State) => Partial<State>)) => void;
@@ -26,6 +28,7 @@ export const useLab = create<State>()(persist((set) => ({
   layers: { silk: true, names: false, power: true, ground: true, gpio: true, analog: true, comms: true }, tour: false, tip: null, focus: null, camKey: 0,
   placed: {}, joints: {}, solder: false, drag: null, card: null, hint: null, autoSolder: false,
   benches: {}, demo: null, tool: "wire", value: "", flip: false, pending: null, selected: null,
+  scores: {}, fixed: {},
   projectId: null, code: {}, running: false, serial: "", error: null, notes: [], distance: 25, sound: true,
   rec: false, clean: false, cinematic: false, vertical: false, shot: null,
   set,
@@ -36,13 +39,15 @@ export const useLab = create<State>()(persist((set) => ({
     setItem: (k, v) => { try { localStorage.setItem(k, v); } catch { /* progress just will not be saved */ } },
     removeItem: (k) => { try { localStorage.removeItem(k); } catch { /* same */ } },
   })),
-  partialize: (s) => ({ placed: s.placed, joints: s.joints, benches: s.benches, code: s.code, boardId: s.boardId, projectId: s.projectId }) as State,
+  partialize: (s) => ({ placed: s.placed, joints: s.joints, benches: s.benches, code: s.code, boardId: s.boardId, projectId: s.projectId, scores: s.scores, fixed: s.fixed }) as State,
 }));
 const get = useLab.getState, set = (p: Parameters<State["set"]>[0]) => get().set(p);
 
 export const board = () => boardById(get().boardId);
 /** Every project keeps its own breadboard, and so does free tinkering. */
-const benchKey = (s: State) => { const p = activeProject(boardById(s.boardId), s.projectId); return p ? `${s.boardId}/${p.id}` : s.boardId; };
+export const SHARED = "shared";
+export const slot = (boardId: string, id: string | null) => { const b = boardById(boardId); return id === SHARED || (id && (activeProject(b, id) || activeFault(b, id))) ? id : null; };
+const benchKey = (s: State) => { const k = slot(s.boardId, s.projectId); return k ? `${s.boardId}/${k}` : s.boardId; };
 const saved = (s: State) => s.benches[benchKey(s)] ?? EMPTY;
 export const benchOf = (s: State) => s.demo ?? saved(s);
 export const uid = () => Math.random().toString(36).slice(2, 9);
@@ -97,3 +102,11 @@ export function playShot(shot: Shot) {
   set({ shot, rec: true, cinematic: false }); timer = setTimeout(stopShot, 3400);
 }
 export function stopShot() { clearTimeout(timer); set((s) => ({ shot: null, demo: null, running: false, camKey: s.camKey + 1 })); }
+// ---------- broken circuits ----------
+/** Lays out a puzzle. Keeps the learner's progress unless they ask to start again. */
+export function setUpFault(again = false) {
+  const s = get(), f = activeFault(boardById(s.boardId), s.projectId); if (!f) return; const key = `${s.boardId}/${FIX}${f.id}`; if (s.benches[key] && !again) return;
+  const x = breakIt(f, boardById(s.boardId)); set((o) => ({ running: false, error: null, notes: [], selected: null, benches: { ...o.benches, [key]: { comps: x.comps, wires: x.wires } }, code: { ...o.code, [key]: x.code } }));
+}
+/** Opens a circuit that came in a link, on a breadboard of its own. */
+export function openShared(boardId: string, bench: Bench, code: string) { const key = `${boardId}/${SHARED}`; set((s) => ({ boardId, projectId: SHARED, benches: { ...s.benches, [key]: bench }, code: { ...s.code, [key]: code } })); }
