@@ -56,7 +56,7 @@ function drawPcb(b: BoardDef, bottom: boolean, sizes: Map<string, readonly [numb
   for (let i = 0; i < b.w * b.d * 0.035; i++) { const vx = rnd() * b.w, vy = rnd() * b.d; metal((g) => { g.beginPath(); g.arc(X(vx), Y(vy), 0.28 * k, 0, 7); g.fill(); }, shade(0.12)); x.fillStyle = "#08080a"; x.beginPath(); x.arc(X(vx), Y(vy), 0.12 * k, 0, 7); x.fill(); }
   // Mounting hole rings
   for (const [hx, hy, hr] of b.holes) metal((g) => { g.beginPath(); g.arc(X(hx), Y(hy), (hr + (b.pinStyle === "edge" ? 1.9 : 0.8)) * k, 0, 7); g.fill(); });
-  if (b.pinStyle === "edge" ) for (const p of b.pins) { const big = p.y > 3; metal((g) => { if (big) g.fillRect(X(p.x) - 2.6 * k, Y(6.9), 5.2 * k, 6.9 * k); else g.fillRect(X(p.x) - 0.48 * k, Y(4.4), 0.96 * k, 4.4 * k); }); }
+  if (b.pinStyle === "edge" ) for (const p of b.pins) { const big = p.y > 3; metal((g) => { if (big) g.fillRect(X(p.x) - 2.3 * k, Y(6.9), 4.6 * k, 6.9 * k); else g.fillRect(X(p.x) - 0.48 * k, Y(4.4), 0.96 * k, 4.4 * k); }); }
   // Through-hole pads
   const js = jointsOf(b);
   if (b.pinStyle !== "edge") for (const j of js) metal((g) => { g.beginPath(); g.arc(X(j.x), Y(j.y), 0.95 * k, 0, 7); g.fill(); });

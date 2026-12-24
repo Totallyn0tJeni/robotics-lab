@@ -64,7 +64,7 @@ const alone = (id: string, type: any, hole: string, wires: [string, string][], s
 assert.match(inspect(alone("uno", "rgb", "c5", [["pin:D9", "a5"], ["a6", "pin:GND1"]]))[0].text, /burn out your colour light/); assert.match(inspect(alone("pico", "joystick", "c3", [["pin:GND1", "a3"], ["pin:VBUS", "a4"], ["pin:GP26", "a5"]]))[0].text, /could get 5\.0 volts/); assert.match(inspect(alone("uno", "temp", "c3", [["pin:GND1", "a3"], ["pin:5V", "a5"]]))[0].text, /swapped/);
 const bad = (src: string, re: RegExp, id = "uno") => { const rt = new Runtime(() => ({ board: B(id), comps: [], wires: [] }), () => {}); rt.start(src); for (let i = 0; i < 5; i++) rt.tick(16); assert.match(rt.error?.message ?? "none", re); };
 bad("void setup() { pinMode(13, OUTPUT) }\nvoid loop() {}", /semicolon/); bad("void setup() { shiftOut(8); }\nvoid loop() {}", /not something this lab knows/); bad("void setup() { analogWrite(4, 10); }\nvoid loop() {}", /cannot fade/); bad("from machine import Pin\nled = Pin(99, Pin.OUT)", /no pin called/, "pico"); bad("while True:\nprint(1)", /spaces at the start/, "pico");
-// Header order, read from Arduino's own pinout diagrams with the USB port on the left. Digital edge first, then the power and analog edge.
+// Header order, read from each maker's own pinout diagram with the USB port on the left. Digital edge first, then the power and analog edge.
 { const row = (id: string, ids: string[]) => { const ps = ids.map((i) => { const p = B(id).pins.find((q) => q.id === i); assert.ok(p, id + " has no " + i); return p!; });
     for (let i = 1; i < ps.length; i++) assert.ok(ps[i].y === ps[0].y && ps[i].x > ps[i - 1].x, `${id}: ${ps[i].id} should be right of ${ps[i - 1].id}`);
     assert.equal(B(id).pins.filter((p) => p.y === ps[0].y && p.x <= ps[ps.length - 1].x).length, ps.length, id + " has extra pins in a row"); };
@@ -74,6 +74,12 @@ bad("void setup() { pinMode(13, OUTPUT) }\nvoid loop() {}", /semicolon/); bad("v
   row("mega", [...top, ...run("D", 14, 21)]); row("mega", [...power, ...run("A", 0, 15)]);
   row("nano", [...run("D", 12, 2), "GND2", "RST2", "D0", "D1"]); row("nano", ["D13", "3V3", "REF", ...run("A", 0, 7), "5V", "RST1", "GND1", "VIN"]);
   assert.ok(B("nano").pins.find((p) => p.id === "D12")!.y > B("nano").pins.find((p) => p.id === "D13")!.y);
+  row("xiao", run("D", 0, 6)); row("xiao", ["5V", "GND", "3V3", ...run("D", 10, 7)]);
+  // Raspberry Pi's pins 1 to 20 and 40 down to 21, by printed function. Ground pins only need to be ground.
+  const line = (id: string, y: number) => B(id).pins.filter((p) => p.y === y).sort((a, b) => a.x - b.x).map((p) => p.net === "GND" ? "G" : p.id.replace("GP", "")).join(" ");
+  for (const id of ["pico", "pico2"]) { const lo = B(id).pins.find((p) => p.id === "GP0")!.y, hi = B(id).pins.find((p) => p.id === "VBUS")!.y; assert.ok(lo < hi);
+    assert.equal(line(id, lo), "0 1 G 2 3 4 5 G 6 7 8 9 G 10 11 12 13 G 14 15"); assert.equal(line(id, hi), "VBUS VSYS G EN 3V3 VREF 28 G 27 26 RUN 22 G 21 20 19 18 G 17 16"); }
+  assert.equal([...B("microbit").pins].sort((a, b) => a.x - b.x).map((p) => p.net === "GND" ? "G" : p.net === "3V3" ? "V" : p.id.slice(1)).join(" "), "3 0 4 5 6 7 1 8 9 10 11 12 2 13 14 15 16 V V V 19 20 G G G");
   // The Mega's double header: even numbers on the left, odd on the right, 5 volts at the top and ground at the bottom.
   const m = B("mega").pins, at = (i: string) => m.find((p) => p.id === i)!;
   for (let n = 22; n < 54; n += 2) { assert.ok(at("D" + n).x < at("D" + (n + 1)).x && at("D" + n).y === at("D" + (n + 1)).y); if (n > 22) assert.ok(at("D" + n).y < at("D" + (n - 2)).y); }

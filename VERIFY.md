@@ -1,16 +1,16 @@
 # Things to double-check
 
-What was compared with a published source, and what still needs a look before you teach from it. Last updated 23 December 2026. The Arduino header orders are also locked in by `npm test`.
+What was compared with a published source, and what still needs a look before you teach from it. Last updated 23 December 2026. The pin orders of the Arduino, Pico, XIAO and micro:bit boards are also locked in by `npm test`.
 
 | Board | Compared with | Status |
 | --- | --- | --- |
 | Raspberry Pi 4, 5 and Zero 2 W | pinout.xyz and raspberrypi.com | All 40 pins checked in order. Speeds checked. Part positions are approximate |
-| Raspberry Pi Pico and Pico 2 | Raspberry Pi documentation | Chip, speed, pin counts and pins 30, 33, 35, 36, 37, 39 and 40 checked. The rest of the order is from general knowledge |
+| Raspberry Pi Pico and Pico 2 | Raspberry Pi's pinout diagrams and documentation | All 40 pins checked in order on both boards. Chip and speed checked. Part positions follow the diagram |
 | ESP32 DevKitC | Espressif user guide | Both headers checked line by line |
 | NodeMCU ESP8266 | NodeMCU DevKit 1.0 document | Pin list and chip numbers checked. "V3" lookalikes use the two reserved pins differently |
 | STM32 Blue Pill | stm32-base.org | Pin order checked. Which end the USB port sits at was cross-checked with a second source. Clones vary |
-| Seeed XIAO RP2040 | Seeed wiki | Pin numbers, analog pins and size checked. Left-to-right order is from general knowledge |
-| BBC micro:bit V2 | tech.microbit.org | Pin functions checked. Order of the small pads is from general knowledge |
+| Seeed XIAO RP2040 | Seeed's pinout diagram and wiki | All 14 pins checked in order. Chip numbers, analog pins, size and the two buttons checked |
+| BBC micro:bit V2 | tech.microbit.org and microbit.org | All 25 pads checked in order, with their official 1.27 millimetre spacing. The USB port and battery socket are drawn on the front, but on the real board they sit on the back |
 | Arduino Uno R3 | Arduino's pinout diagram and datasheet A000066 | All 32 header pins checked in order. Pin limit of 20 milliamps checked |
 | Arduino Mega 2560 | Arduino's pinout diagram and datasheet A000067 | Every header checked in order, including the double one: even numbers on the left, odd on the right. Pin limit of 20 milliamps checked |
 | Arduino Nano | Arduino's pinout diagram and manual 2.3 | All 30 pins checked in order. Pin limit of 20 milliamps checked. The table in datasheet A000005 leaves out some pins, so the diagram was used |
