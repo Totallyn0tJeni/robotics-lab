@@ -26,7 +26,7 @@ export function Pedestal({ r }: { r: number }) { const g = useMemo(() => pedesta
 
 /**
  * light: glow and smooth edges only. full: adds soft contact shadows.
- * Multisampled buffers are avoided on purpose. Combined with the depth passes they stalled some laptops at one frame a second.
+ * Light is the default because it has less to prepare on a first visit, when the graphics card is still compiling shaders.
  */
 export function Effects({ lite }: { lite: boolean }) {
   return lite
@@ -38,6 +38,7 @@ export function Watch({ onSlow }: { onSlow: () => void }) {
   const n = useRef(0), t = useRef(0), told = useRef(false);
   useFrame(() => {
     n.current++; if (n.current === 3) useLab.setState({ ready: true });
+    if (performance.now() < 20000) { n.current = Math.min(n.current, 5); return; } // the first visit is slow while shaders compile, so do not judge it
     if (n.current === 6) t.current = performance.now(); // ignore the first frames, which compile shaders
     if (n.current > 6 && !told.current) { const ms = performance.now() - t.current, f = n.current - 6; if (ms > 1500) { if (ms / f > 34 && document.visibilityState === "visible") { told.current = true; onSlow(); } n.current = 5; } }
   });
