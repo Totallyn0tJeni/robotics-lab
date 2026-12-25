@@ -9,7 +9,7 @@ const MODES = [
 ];
 export default function Home() {
   return (<div className="lab-bg min-h-screen">
-    <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5"><span className="flex items-center gap-1.5 whitespace-nowrap font-heading text-[22px]">Robotics Lab <Heart /></span><nav className="flex items-center gap-3 whitespace-nowrap text-[14px] sm:gap-5"><Link href="/parts" className="text-mauve hover:text-paper">Parts</Link><Link href="/learn" className="text-mauve hover:text-paper">Learn</Link><Link href="/lab" className="pill">Open the lab</Link></nav></header>
+    <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5"><span className="flex items-center gap-1.5 whitespace-nowrap font-heading text-[22px]">Robotics Lab <Heart /></span><nav className="flex items-center gap-3 whitespace-nowrap text-[14px] sm:gap-5"><Link href="/parts" className="text-mauve hover:text-paper">Parts</Link><Link href="/learn" className="text-mauve hover:text-paper">Learn</Link><Link href="/progress" className="hidden text-mauve hover:text-paper sm:inline">Progress</Link><Link href="/lab" className="pill">Open the lab</Link></nav></header>
     <main className="mx-auto max-w-6xl px-5">
       <section className="grid items-center gap-4 pb-10 pt-4 md:grid-cols-[1fr_1.15fr] md:pt-8">
         <div><h1 className="text-[clamp(2.7rem,5.6vw,4.4rem)] leading-[1.02] tracking-[-0.01em]">A robotics lab in your <em className="text-rose">browser tab</em></h1>

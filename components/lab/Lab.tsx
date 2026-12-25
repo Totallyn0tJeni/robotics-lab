@@ -41,6 +41,7 @@ export default function Lab() {
       <header className="absolute inset-x-0 top-0 flex items-center gap-2 p-3 sm:px-5">
         <Link href="/" className="mr-1 hidden items-center gap-1.5 font-heading text-[20px] sm:flex">Robotics Lab <Heart /></Link>
         <button className="pill" onClick={() => useLab.setState((s) => ({ rec: true, tip: null, camKey: s.camKey + 1 }))}><i className="h-2 w-2 rounded-full bg-pink" />Record</button>
+        <Link href="/progress" className="pill max-sm:!px-3" aria-label="Your progress"><Spark /><span className="max-sm:hidden">Progress</span></Link>
         <nav aria-label="Lab modes" className="ml-auto flex rounded-full border border-line bg-plum/90 p-1 lg:absolute lg:left-1/2 lg:ml-0 lg:-translate-x-1/2">{MODES.map(([k, n]) => <button key={k} aria-pressed={mode === k} onClick={() => go({ mode: k })} className={`min-h-[32px] rounded-full px-4 text-[13px] font-medium ${mode === k ? "bg-pink text-white" : "text-mauve hover:text-paper"}`}>{n}</button>)}</nav>
       </header>
       {view === "work" && <button className="pill absolute left-3 top-[60px] sm:left-5" onClick={() => go({ view: "pick" })}>← All boards</button>}

@@ -7,7 +7,7 @@ import { COMPS, LED_COLOR, type CompType } from "@/models/components";
 import { buildPart } from "@/models/parts";
 import { buildComp } from "@/models/components";
 import type { BoardDef } from "@/models/types";
-import { benchOf, clearBench, codeKey, doStep, go, openProject, patchComp, playShot, remove, setUpFault, slot, stepDone, stopShot, useLab, type LayerKey, type Shot } from "@/lib/store";
+import { benchOf, clearBench, codeKey, doStep, go, markDone, openProject, patchComp, playShot, remove, setUpFault, slot, stepDone, stopShot, useLab, type LayerKey, type Shot } from "@/lib/store";
 import { degrees, inspect } from "@/sim/circuit";
 import { Fixer, Puzzles, Quiz, Share, SharedNote } from "./Learn";
 import { activeFault } from "@/data/faults";
@@ -41,8 +41,9 @@ export function PickPanel({ b }: { b: BoardDef }) {
 
 const LAYERS: [LayerKey, string, string][] = [["silk", "Printed labels", "#f4f1ec"], ["names", "Pin names", "#f4f1ec"], ["power", "Power", "#ff4d5e"], ["ground", "Ground", "#0c0a10"], ["gpio", "General pins", "#ff6fae"], ["analog", "Analog", "#b26bff"], ["comms", "Data buses", "#4b8dff"]];
 export function ExplorePanel({ b }: { b: BoardDef }) {
-  const layers = useLab((s) => s.layers), tour = useLab((s) => s.tour), [open, setOpen] = useState(false), general = b.pins.filter((p) => p.layers.includes("gpio")).length;
+  const layers = useLab((s) => s.layers), tour = useLab((s) => s.tour), looked = useLab((s) => !!s.tip), [open, setOpen] = useState(false), general = b.pins.filter((p) => p.layers.includes("gpio")).length;
   useEffect(() => { setOpen(innerWidth > 1000); }, []);
+  useEffect(() => { if (looked && !useLab.getState().rec) markDone("explore", b.id, b.id); }, [looked, b.id]); // reading one pin or part counts as exploring the board
   const rows = [["Main chip", b.chip], ["Speed", b.clock], ["Pin voltage", `${b.volts} volts`], ["Digital", b.digital], ["Analog", b.analog], ["Good for", b.goodFor]];
   return (<>
     <div className="absolute right-3 top-[60px] flex flex-col items-end gap-2 sm:right-5">
@@ -64,6 +65,7 @@ export function ExplorePanel({ b }: { b: BoardDef }) {
 export function BuildPanel({ b }: { b: BoardDef }) {
   const placed = useLab((s) => s.placed[b.id]) ?? [], joints = useLab((s) => s.joints[b.id]) ?? {}, solder = useLab((s) => s.solder), drag = useLab((s) => s.drag), card = useLab((s) => s.card), hint = useLab((s) => s.hint), auto = useLab((s) => s.autoSolder);
   const total = useMemo(() => solderJoints(b).length, [b]), good = Object.values(joints).filter((v) => v === "good").length, left = b.parts.filter((p) => !placed.includes(p.id)), all = left.length === 0, done = all && good === total;
+  useEffect(() => { if (done) markDone("build", b.id, b.id); }, [done, b.id]);
   const restart = () => set((s) => ({ placed: { ...s.placed, [b.id]: [] }, joints: { ...s.joints, [b.id]: {} }, solder: false, autoSolder: false, card: null, hint: null, camKey: s.camKey + 1 }));
   return (<>
     <aside className="panel absolute inset-x-2 bottom-2 flex max-h-[34vh] flex-col p-3 md:inset-x-auto md:bottom-auto md:right-5 md:top-[60px] md:max-h-[calc(100%-80px)] md:w-[276px] md:p-4">
@@ -94,13 +96,15 @@ export function WirePanel({ b }: { b: BoardDef }) {
   const key = codeKey(b.id, slot(b.id, s.projectId)), code = s.code[key] ?? project?.code ?? makeProject(b, "blink").code, warns = useMemo(() => inspect({ board: b, ...bench }), [b, bench.comps, bench.wires]); // eslint-disable-line react-hooks/exhaustive-deps
   const steps = project?.steps ?? [], flags = steps.map((t) => stepDone(t, bench)), next = flags.indexOf(false), sel = bench.comps.find((c) => c.id === s.selected), selWire = bench.wires.find((w) => w.id === s.selected), info = s.tool && s.tool !== "wire" ? COMPS[s.tool] : null;
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest("textarea,input")) return; if (e.key === "Escape") set({ pending: null, tool: "wire", selected: null }); if ((e.key === "Delete" || e.key === "Backspace") && useLab.getState().selected) remove(useLab.getState().selected!); if (e.key.toLowerCase() === "f" && useLab.getState().tool !== "wire") set((x) => ({ flip: !x.flip })); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
+  const wired = !!project && !s.demo && steps.length > 0 && next < 0;
+  useEffect(() => { if (wired) markDone("wire", project!.id, b.id); }, [wired, project?.id, b.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const lines = code.split("\n").length, gutter = useRef<HTMLPreElement>(null);
   return (<>
     <div className="absolute inset-x-2 bottom-[calc(43vh+12px)] flex gap-2 lg:hidden"><button className={tab === "parts" ? "pill-pink" : "pill"} onClick={() => setTab("parts")}>Wiring</button><button className={tab === "code" ? "pill-pink" : "pill"} onClick={() => setTab("code")}>Code</button></div>
     <aside className={`panel scroll absolute inset-x-2 bottom-2 h-[43vh] overflow-y-auto p-3 lg:inset-x-auto lg:bottom-5 lg:left-5 lg:top-[104px] lg:h-auto lg:w-[288px] lg:p-4 ${tab === "code" ? "max-lg:hidden" : ""}`}>
       <div className="grid grid-cols-2 gap-2">{(["projects", "puzzles"] as const).map((k) => <button key={k} className={`${pick === k || (!pick && k === "projects" && !fault) || (!pick && k === "puzzles" && fault) ? "pill-pink" : "pill"} !px-2`} aria-expanded={pick === k} onClick={() => setPick(pick === k ? null : k)}>{pick === k ? "Close" : k === "projects" ? "Projects" : "Fix-it puzzles"}</button>)}</div>
       {pick === "puzzles" && <Puzzles b={b} onPick={() => setPick(null)} />}
-      {pick === "projects" && <div className="mt-2 space-y-1">{PROJECTS.map((p) => { const no = whyNot(b, p.id); return <button key={p.id} disabled={!!no} onClick={() => { openProject(p.id); setPick(null); }} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-[#33224a] disabled:hover:bg-transparent"><span className={`block text-[14px] font-medium ${no ? "text-mauve" : ""}`}>{p.title}</span><span className="block text-[12px] leading-snug text-mauve">{no ?? p.idea}{!no && s.scores[p.id] !== undefined && <span className="ml-1 text-rose">Quiz: {s.scores[p.id]} of 3</span>}</span></button>; })}{(project || fault) && <button className="px-3 py-2 text-[13px] text-mauve underline" onClick={() => { openProject(null); setPick(null); }}>Leave the project and tinker freely</button>}</div>}
+      {pick === "projects" && <div className="mt-2 space-y-1">{PROJECTS.map((p) => { const no = whyNot(b, p.id); return <button key={p.id} disabled={!!no} onClick={() => { openProject(p.id); setPick(null); }} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-[#33224a] disabled:hover:bg-transparent"><span className={`block text-[14px] font-medium ${no ? "text-mauve" : ""}`}>{p.title}</span><span className="block text-[12px] leading-snug text-mauve">{no ?? p.idea}{!no && s.results["quiz:" + p.id]?.best !== undefined && <span className="ml-1 text-rose">Quiz: {s.results["quiz:" + p.id]!.best} of 3</span>}</span></button>; })}{(project || fault) && <button className="px-3 py-2 text-[13px] text-mauve underline" onClick={() => { openProject(null); setPick(null); }}>Leave the project and tinker freely</button>}</div>}
       {project && !pick && <section className="mt-3"><h2 className="text-[21px] leading-tight">{project.title}</h2>
         <ol className="mt-2 space-y-1">{steps.map((t, i) => <li key={i} className={`flex gap-2 text-[13px] leading-snug ${i === next ? "rounded-lg bg-[#33224a] p-2" : flags[i] ? "text-mauve" : "text-mauve/70"}`}><span className={`mt-[1px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[11px] ${flags[i] ? "bg-pink text-white" : "border border-line"}`} aria-hidden>{flags[i] ? "✓" : i + 1}</span><span>{i === next || !flags[i] ? t.text : t.text.split(". ")[0].replace(/\.$/, "") + "."}</span></li>)}</ol>
         {next >= 0 ? <div className="mt-3 flex flex-wrap gap-2"><button className="pill" onClick={() => doStep(steps[next])}>Place it for me</button><button className="pill" onClick={() => steps.forEach((t, i) => { if (!flags[i]) doStep(t); })}>Wire it all</button></div> : <div className="mt-3 rounded-lg bg-[#33224a] p-3 text-[13px] leading-snug"><p className="font-medium">Wiring done. {project.tryIt}</p><p className="mt-1.5 text-mauve">{project.learn}</p></div>}
