@@ -9,6 +9,8 @@ import { behaves } from "./check";
 import { FAULTS, benchFrom, breakIt, canFix } from "../data/faults";
 import { QUIZ } from "../data/quiz";
 import { clean, pack, unpack } from "../lib/share";
+import { goalState, merge, pathState, PASS, type Results } from "../lib/progress";
+import { PATH } from "../data/path";
 
 const B = (id: string) => boards.find((b) => b.id === id)!;
 for (const b of boards) { assert.equal(new Set(b.pins.map((p) => p.id)).size, b.pins.length, b.id + " ids"); const inHeaders = b.parts.flatMap((p) => p.pins ?? []); if (b.pinStyle !== "edge") assert.deepEqual([...inHeaders].sort(), b.pins.map((p) => p.id).sort(), b.id + " headers"); }
@@ -92,6 +94,22 @@ bad("void setup() { pinMode(13, OUTPUT) }\nvoid loop() {}", /semicolon/); bad("v
 let f = 0;
 for (const b of boards) for (const x of FAULTS) { if (!canFix(b, x)) continue; const p = makeProject(b, x.project), tag = b.id + "/fix/" + x.id, good = behaves(x.project, b, benchFrom(p), p.code); assert.ok(good.ok, tag + " original: " + good.why); const y = breakIt(x, b), v = behaves(x.project, b, y, y.code); assert.ok(!v.ok, tag + " still works"); assert.equal(inspect({ board: b, ...y }).filter((w) => w.level === "stop").length, 0, tag + " danger"); f++; }
 for (const p of PROJECTS) { assert.equal(QUIZ[p.id]?.length, 3, p.id + " quiz"); for (const q of QUIZ[p.id]) assert.equal(new Set(q.options).size, 3); }
+// Progress: best scores stick, a failed try never undoes a success, and the learning path covers every project and puzzle.
+{ let r = merge(undefined, { kind: "quiz", id: "blink", board: "uno", score: 2, outOf: 3 }, 1); r = merge(r, { kind: "quiz", id: "blink", board: "pico", score: 1, outOf: 3 }, 5);
+  assert.deepEqual([r.best, r.last, r.tries, r.first, r.at, r.done], [2, 1, 2, 1, 5, true]); assert.deepEqual(r.boards, ["uno", "pico"]);
+  const fix = merge(merge(undefined, { kind: "fix", id: "home", done: true }, 1), { kind: "fix", id: "home", done: false }, 2); assert.ok(fix.done && fix.tries === 2 && fix.best === undefined);
+  assert.equal(merge(undefined, { kind: "fix", id: "home", done: false }, 1).done, false);
+  const inPath = PATH.flatMap((s) => s.goals), keys = inPath.map((g) => g.key);
+  assert.equal(new Set(keys).size, keys.length, "path keys");
+  for (const p of PROJECTS) assert.equal(inPath.filter((g) => g.kind === "wire" && g.ids?.includes(p.id)).length, 1, p.id + " in path");
+  for (const x of FAULTS) assert.equal(inPath.filter((g) => g.kind === "fix" && g.ids?.includes(x.id)).length, 1, x.id + " in path");
+  const rs: Results = {}, add = (kind: string, id: string, score?: number) => { rs[kind + ":" + id] = merge(rs[kind + ":" + id], { kind, id, score, outOf: 3 }, 1); };
+  assert.equal(pathState(rs, PATH).next?.goal.key, "explore"); assert.equal(pathState(rs, PATH).met, 0);
+  add("explore", "uno"); add("explore", "pi4"); assert.equal(goalState(rs, PATH[0].goals[0]).got, 2); add("explore", "pico"); assert.ok(goalState(rs, PATH[0].goals[0]).met);
+  add("build", "nano"); add("wire", "blink"); assert.equal(pathState(rs, PATH).next?.goal.key, "wire:blink", "a project needs its quiz too");
+  add("quiz", "blink", PASS - 1); assert.equal(pathState(rs, PATH).next?.goal.key, "wire:blink"); add("quiz", "blink", PASS); assert.equal(pathState(rs, PATH).next?.goal.key, "wire:button");
+  for (const x of FAULTS.filter((y) => y.level === "Gentle").slice(1)) add("fix", x.id); const gentle = goalState(rs, inPath.find((g) => g.key === "fix:Gentle")!); assert.ok(!gentle.met && gentle.left.length === 1);
+  assert.equal(pathState(rs, PATH).met, 3); }
 (async () => {
   for (const b of boards) { const p = makeProject(b, "blink"), bench = benchFrom(p), back = await unpack(await pack(b.id, bench, p.code)); assert.ok(back && back.board.id === b.id && back.code === p.code, b.id + " share"); assert.equal(back!.bench.comps.length, bench.comps.length); assert.equal(back!.bench.wires.length, bench.wires.length); assert.ok(behaves("blink", b, back!.bench, back!.code).ok); }
   assert.equal(await unpack("not-a-circuit"), null); assert.equal(await unpack(""), null); assert.equal(clean({ v: 1, b: "nope", c: [], w: [] }), null);

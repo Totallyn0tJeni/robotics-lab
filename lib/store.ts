@@ -5,6 +5,8 @@ import { activeProject, makeProject, type Project, type ProjectStep } from "@/da
 import { activeFault, breakIt, FIX } from "@/data/faults";
 import { COMPS, holeById, type CompType } from "@/models/components";
 import { filledHoles, strip, type Comp, type Wire } from "@/sim/circuit";
+import { solderJoints } from "@/models/board";
+import { keyOf, merge, type Report, type Results } from "./progress";
 
 export type Mode = "explore" | "build" | "wire";
 export type LayerKey = "silk" | "names" | "power" | "ground" | "gpio" | "analog" | "comms";
@@ -18,7 +20,8 @@ type State = {
   layers: Record<LayerKey, boolean>; tour: boolean; tip: Tip; focus: { at: [number, number, number]; dist: number } | null; camKey: number;
   placed: Record<string, string[]>; joints: Record<string, Record<number, "good" | "cold">>; solder: boolean; drag: string | null; card: Tip; hint: string | null; autoSolder: boolean;
   benches: Record<string, Bench>; demo: Bench | null; tool: "wire" | CompType | null; value: string; flip: boolean; pending: string | null; selected: string | null;
-  scores: Record<string, number>; fixed: Record<string, true>;
+  /** Everything the learner has finished, saved by saveResult. See lib/progress.ts. */
+  results: Results;
   projectId: string | null; code: Record<string, string>; running: boolean; serial: string; error: { message: string; line: number } | null; notes: string[]; distance: number; sound: boolean;
   rec: boolean; clean: boolean; cinematic: boolean; vertical: boolean; shot: Shot | null;
   set: (p: Partial<State> | ((s: State) => Partial<State>)) => void;
@@ -28,22 +31,43 @@ export const useLab = create<State>()(persist((set) => ({
   layers: { silk: true, names: false, power: true, ground: true, gpio: true, analog: true, comms: true }, tour: false, tip: null, focus: null, camKey: 0,
   placed: {}, joints: {}, solder: false, drag: null, card: null, hint: null, autoSolder: false,
   benches: {}, demo: null, tool: "wire", value: "", flip: false, pending: null, selected: null,
-  scores: {}, fixed: {},
+  results: {},
   projectId: null, code: {}, running: false, serial: "", error: null, notes: [], distance: 25, sound: true,
   rec: false, clean: false, cinematic: false, vertical: false, shot: null,
   set,
 }), {
-  name: "robotics-lab", version: 1, skipHydration: true,
+  name: "robotics-lab", version: 2, skipHydration: true,
+  migrate: (old, version) => (version < 2 ? fromVersion1(old as Old) : old) as State,
   storage: createJSONStorage(() => ({ // storage can be blocked, so every call is guarded
     getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
     setItem: (k, v) => { try { localStorage.setItem(k, v); } catch { /* progress just will not be saved */ } },
     removeItem: (k) => { try { localStorage.removeItem(k); } catch { /* same */ } },
   })),
-  partialize: (s) => ({ placed: s.placed, joints: s.joints, benches: s.benches, code: s.code, boardId: s.boardId, projectId: s.projectId, scores: s.scores, fixed: s.fixed }) as State,
+  partialize: (s) => ({ placed: s.placed, joints: s.joints, benches: s.benches, code: s.code, boardId: s.boardId, projectId: s.projectId, results: s.results }) as State,
 }));
 const get = useLab.getState, set = (p: Parameters<State["set"]>[0]) => get().set(p);
 
 export const board = () => boardById(get().boardId);
+
+// ---------- progress ----------
+/** Saves one finished (or tried) activity. Keeps the best score and counts every try. */
+export function saveResult(r: Report) { const k = keyOf(r.kind, r.id); set((s) => ({ results: { ...s.results, [k]: merge(s.results[k], r, Date.now()) } })); }
+/** Like saveResult, for things that are simply done or not, such as exploring a board. Saves nothing new on a repeat visit. */
+export function markDone(kind: string, id: string, boardId?: string) { const r = get().results[keyOf(kind, id)]; if (!r?.done || (boardId && !r.boards.includes(boardId))) saveResult({ kind, id, board: boardId }); }
+export const resetProgress = () => set({ results: {} });
+/** Version 1 kept quiz scores and solved puzzles in their own lists. Carry them, and finished boards, into the results. */
+type Old = Partial<State> & { scores?: Record<string, number>; fixed?: Record<string, true> };
+function fromVersion1(old: Old) {
+  const { scores = {}, fixed = {}, ...rest } = old, rs: Results = {}, now = Date.now(), add = (r: Report) => { rs[keyOf(r.kind, r.id)] = merge(rs[keyOf(r.kind, r.id)], r, now); };
+  // A quiz only appears once the wiring is done, so a score also means the project was wired.
+  for (const [id, n] of Object.entries(scores)) { add({ kind: "wire", id }); add({ kind: "quiz", id, score: n, outOf: 3 }); }
+  for (const id of Object.keys(fixed)) add({ kind: "fix", id });
+  for (const [id, parts] of Object.entries(old.placed ?? {})) {
+    const b = boardById(id), joints = Object.values(old.joints?.[id] ?? {});
+    if (b.id === id && b.parts.every((p) => parts.includes(p.id)) && joints.filter((j) => j === "good").length === solderJoints(b).length) add({ kind: "build", id });
+  }
+  return { ...rest, results: rs };
+}
 /** Every project keeps its own breadboard, and so does free tinkering. */
 export const SHARED = "shared";
 export const slot = (boardId: string, id: string | null) => { const b = boardById(boardId); return id === SHARED || (id && (activeProject(b, id) || activeFault(b, id))) ? id : null; };
